@@ -18,6 +18,8 @@ import type {
   IdempotencyEntry,
   MailSummary,
   MessagePatch,
+  OAuthBinding,
+  OAuthProviderId,
   PushState,
   StoreFileSnapshot,
   StoredPushSubscription,
@@ -171,6 +173,100 @@ export class FileTreeStore implements TreeStore {
       snap.trees[clean] = updated;
       await this.writeSnapshot(snap);
       return toTreeMeta(updated);
+    });
+  }
+
+  async bindOAuthAccount(
+    handle: string,
+    binding: OAuthBinding,
+  ): Promise<TreeMeta | null> {
+    const clean = parseHandle(handle);
+    if (!clean || !binding.subjectHash) return null;
+    return this.mutex.runExclusive(async () => {
+      const snap = await this.readSnapshot();
+      const existing = snap.trees[clean] ?? this.memoryTrees.get(clean);
+      if (!existing) return null;
+      const filtered = (existing.oauthBindings ?? []).filter(
+        (b) => b.provider !== binding.provider,
+      );
+      const updated: StoredTreeRecord = {
+        ...existing,
+        oauthBindings: [...filtered, binding],
+        updatedAt: new Date().toISOString(),
+      };
+      this.memoryTrees.set(clean, updated);
+      snap.trees[clean] = updated;
+      await this.writeSnapshot(snap);
+      return toTreeMeta(updated);
+    });
+  }
+
+  async unbindOAuthAccount(
+    handle: string,
+    provider: OAuthProviderId,
+  ): Promise<TreeMeta | null> {
+    const clean = parseHandle(handle);
+    if (!clean) return null;
+    return this.mutex.runExclusive(async () => {
+      const snap = await this.readSnapshot();
+      const existing = snap.trees[clean] ?? this.memoryTrees.get(clean);
+      if (!existing) return null;
+      const nextBindings = (existing.oauthBindings ?? []).filter(
+        (b) => b.provider !== provider,
+      );
+      const updated: StoredTreeRecord = {
+        ...existing,
+        oauthBindings: nextBindings,
+        updatedAt: new Date().toISOString(),
+      };
+      this.memoryTrees.set(clean, updated);
+      snap.trees[clean] = updated;
+      await this.writeSnapshot(snap);
+      return toTreeMeta(updated);
+    });
+  }
+
+  async findHandlesByOAuth(
+    provider: OAuthProviderId,
+    subjectHash: string,
+  ): Promise<string[]> {
+    if (!subjectHash) return [];
+    return this.mutex.runExclusive(async () => {
+      const snap = await this.readSnapshot();
+      const merged = new Map<string, StoredTreeRecord>();
+      for (const [h, rec] of this.memoryTrees.entries()) merged.set(h, rec);
+      for (const [h, rec] of Object.entries(snap.trees)) merged.set(h, rec);
+      const matches: string[] = [];
+      for (const [handle, rec] of merged.entries()) {
+        if (
+          rec.oauthBindings?.some(
+            (b) => b.provider === provider && b.subjectHash === subjectHash,
+          )
+        ) {
+          matches.push(handle);
+        }
+      }
+      return matches.sort();
+    });
+  }
+
+  async deleteTree(handle: string): Promise<boolean> {
+    const clean = parseHandle(handle);
+    if (!clean) return false;
+    return this.mutex.runExclusive(async () => {
+      const snap = await this.readSnapshot();
+      const existedInFile = Boolean(snap.trees[clean]);
+      const existedInMem = this.memoryTrees.delete(clean);
+      this.idempotency.delete(clean);
+      this.pushStates.delete(clean);
+      delete snap.trees[clean];
+      if (snap.push) {
+        delete snap.push[clean];
+      }
+      if (existedInFile) {
+        await this.writeSnapshot(snap);
+      }
+      return existedInFile || existedInMem;
     });
   }
 

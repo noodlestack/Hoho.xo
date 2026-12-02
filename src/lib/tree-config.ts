@@ -63,6 +63,7 @@ export interface TreeConfig {
   avatar: string;
   prompt: string;
   mutedWords: string;
+  instagramHandle?: string;
   themeId: TreeThemeId;
   topper: TreeTopperId;
   shape: TreeShapeId;
@@ -119,9 +120,30 @@ export const RESERVED_HANDLES = new Set<string>([
   "settings",
   "about",
   "_next",
+  "auth",
+  "dev",
   "hoho",
   "hohoxo",
 ]);
+
+/**
+ * Sanitizes an optional plain-text Instagram @handle for profile display only.
+ * Never performs Instagram OAuth or external scraping.
+ */
+export function parseInstagramHandle(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim().replace(/^@+/, "").toLowerCase();
+  if (!trimmed) return "";
+  if (
+    !/^[a-z0-9._]{1,30}$/.test(trimmed) ||
+    trimmed.startsWith(".") ||
+    trimmed.endsWith(".") ||
+    trimmed.includes("..")
+  ) {
+    return "";
+  }
+  return trimmed;
+}
 
 export function parseHandle(raw: string): string | null {
   if (typeof raw !== "string") return null;
@@ -212,6 +234,7 @@ export function defaultTreeConfig(handle = ""): TreeConfig {
     avatar: "",
     prompt: OWNER_PROMPT_PRESETS[0],
     mutedWords: "",
+    instagramHandle: "",
     themeId: "classic",
     topper: "star",
     shape: "classic",
@@ -258,6 +281,7 @@ export function loadTreeConfig(handle = ""): TreeConfig {
         typeof obj.mutedWords === "string"
           ? obj.mutedWords.slice(0, 240)
           : fallback.mutedWords,
+      instagramHandle: parseInstagramHandle(obj.instagramHandle),
       themeId: isTreeThemeId(candidateTheme)
         ? candidateTheme
         : fallback.themeId,

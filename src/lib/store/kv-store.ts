@@ -6,6 +6,8 @@ import type {
   AppendMessageResult,
   MailSummary,
   MessagePatch,
+  OAuthBinding,
+  OAuthProviderId,
   StoredPushSubscription,
   StoredTreeRecord,
   TreeMeta,
@@ -45,6 +47,9 @@ function kPush(h: string): string {
 }
 function kPushCooldown(h: string): string {
   return `${KV_V2_PREFIX}push_cd:${h}`;
+}
+function kOAuth(provider: OAuthProviderId, subjectHash: string): string {
+  return `${KV_V2_PREFIX}oauth:${provider}:${subjectHash}`;
 }
 
 export class KvTreeStore implements TreeStore {
@@ -252,6 +257,121 @@ export class KvTreeStore implements TreeStore {
     };
     await this.exec(["SET", kTree(clean), JSON.stringify(updated)]);
     return updated;
+  }
+
+  async bindOAuthAccount(
+    handle: string,
+    binding: OAuthBinding,
+  ): Promise<TreeMeta | null> {
+    const clean = parseHandle(handle);
+    if (!clean || !binding.subjectHash) return null;
+    const existing = await this.getTree(clean);
+    if (!existing) return null;
+    const prevSameProvider = (existing.oauthBindings ?? []).find(
+      (b) => b.provider === binding.provider,
+    );
+    const filtered = (existing.oauthBindings ?? []).filter(
+      (b) => b.provider !== binding.provider,
+    );
+    const updated: TreeMeta = {
+      ...existing,
+      oauthBindings: [...filtered, binding],
+      updatedAt: new Date().toISOString(),
+    };
+    const cmds: Array<Array<string | number>> = [
+      ["SET", kTree(clean), JSON.stringify(updated)],
+      ["SADD", kOAuth(binding.provider, binding.subjectHash), clean],
+    ];
+    if (
+      prevSameProvider &&
+      prevSameProvider.subjectHash !== binding.subjectHash
+    ) {
+      cmds.push([
+        "SREM",
+        kOAuth(prevSameProvider.provider, prevSameProvider.subjectHash),
+        clean,
+      ]);
+    }
+    await this.pipeline(cmds);
+    return updated;
+  }
+
+  async unbindOAuthAccount(
+    handle: string,
+    provider: OAuthProviderId,
+  ): Promise<TreeMeta | null> {
+    const clean = parseHandle(handle);
+    if (!clean) return null;
+    const existing = await this.getTree(clean);
+    if (!existing) return null;
+    const removed = (existing.oauthBindings ?? []).filter(
+      (b) => b.provider === provider,
+    );
+    const remaining = (existing.oauthBindings ?? []).filter(
+      (b) => b.provider !== provider,
+    );
+    const { oauthBindings: _prevBindings, ...rest } = existing;
+    void _prevBindings;
+    const updated: TreeMeta = {
+      ...rest,
+      ...(remaining.length > 0 ? { oauthBindings: remaining } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    const cmds: Array<Array<string | number>> = [
+      ["SET", kTree(clean), JSON.stringify(updated)],
+    ];
+    for (const r of removed) {
+      cmds.push(["SREM", kOAuth(r.provider, r.subjectHash), clean]);
+    }
+    await this.pipeline(cmds);
+    return updated;
+  }
+
+  async findHandlesByOAuth(
+    provider: OAuthProviderId,
+    subjectHash: string,
+  ): Promise<string[]> {
+    if (!subjectHash) return [];
+    const raw = await this.exec(["SMEMBERS", kOAuth(provider, subjectHash)]);
+    if (!Array.isArray(raw)) return [];
+    const verified: string[] = [];
+    for (const item of raw) {
+      const clean = typeof item === "string" ? parseHandle(item) : null;
+      if (!clean) continue;
+      const meta = await this.getTree(clean);
+      if (
+        meta?.oauthBindings?.some(
+          (b) => b.provider === provider && b.subjectHash === subjectHash,
+        )
+      ) {
+        verified.push(clean);
+      }
+    }
+    return verified.sort();
+  }
+
+  async deleteTree(handle: string): Promise<boolean> {
+    const clean = parseHandle(handle);
+    if (!clean) return false;
+    const existing = await this.getTree(clean);
+    const cmds: Array<Array<string | number>> = [
+      [
+        "DEL",
+        kTree(clean),
+        kSeq(clean),
+        kIdx(clean),
+        kMsg(clean),
+        kUnread(clean),
+        kPush(clean),
+        kPushCooldown(clean),
+        `${LEGACY_PREFIX}${clean}`,
+      ],
+    ];
+    for (const b of existing?.oauthBindings ?? []) {
+      cmds.push(["SREM", kOAuth(b.provider, b.subjectHash), clean]);
+    }
+    const [deletedCount] = await this.pipeline(cmds);
+    return Boolean(existing) || Number(deletedCount) > 0;
   }
 
   async appendMessage(

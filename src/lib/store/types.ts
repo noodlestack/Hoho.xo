@@ -1,10 +1,20 @@
 import type { MessageStatus, ReportReason, TreeMessage } from "../messages";
 import type { TreeConfig } from "../tree-config";
 
+export type OAuthProviderId = "google" | "facebook";
+
+export interface OAuthBinding {
+  provider: OAuthProviderId;
+  /** Salted HMAC-SHA256 digest of provider subject ID (`sub`) — never email or PII */
+  subjectHash: string;
+  linkedAt: string;
+}
+
 export interface TreeMeta {
   handle: string;
   ownerTokenHash: string;
   passwordHash?: string;
+  oauthBindings?: OAuthBinding[];
   config: TreeConfig;
   createdAt: string;
   updatedAt: string;
@@ -77,6 +87,19 @@ export interface TreeStore {
     handle: string,
     patch: { ownerTokenHash?: string; passwordHash?: string },
   ): Promise<TreeMeta | null>;
+  bindOAuthAccount(
+    handle: string,
+    binding: OAuthBinding,
+  ): Promise<TreeMeta | null>;
+  unbindOAuthAccount(
+    handle: string,
+    provider: OAuthProviderId,
+  ): Promise<TreeMeta | null>;
+  findHandlesByOAuth(
+    provider: OAuthProviderId,
+    subjectHash: string,
+  ): Promise<string[]>;
+  deleteTree(handle: string): Promise<boolean>;
   appendMessage(
     handle: string,
     input: AppendMessageInput,

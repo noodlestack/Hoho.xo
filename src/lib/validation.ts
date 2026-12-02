@@ -17,6 +17,7 @@ export const updateConfigSchema = z.object({
   avatar: z.string().max(32).optional(),
   prompt: z.string().max(160).optional(),
   mutedWords: z.string().max(300).optional(),
+  instagramHandle: z.string().max(48).optional(),
   themeId: z
     .string()
     .refine(isTreeThemeId, "Unsupported tree theme.")

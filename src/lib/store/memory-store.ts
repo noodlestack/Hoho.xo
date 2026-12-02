@@ -8,6 +8,8 @@ import type {
   IdempotencyEntry,
   MailSummary,
   MessagePatch,
+  OAuthBinding,
+  OAuthProviderId,
   PushState,
   StoredPushSubscription,
   StoredTreeRecord,
@@ -22,6 +24,9 @@ export function toTreeMeta(record: StoredTreeRecord): TreeMeta {
     handle: record.handle,
     ownerTokenHash: record.ownerTokenHash,
     ...(record.passwordHash ? { passwordHash: record.passwordHash } : {}),
+    ...(record.oauthBindings && record.oauthBindings.length > 0
+      ? { oauthBindings: [...record.oauthBindings] }
+      : {}),
     config: record.config,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
@@ -260,6 +265,81 @@ export class MemoryTreeStore implements TreeStore {
       };
       this.trees.set(clean, updated);
       return toTreeMeta(updated);
+    });
+  }
+
+  async bindOAuthAccount(
+    handle: string,
+    binding: OAuthBinding,
+  ): Promise<TreeMeta | null> {
+    const clean = parseHandle(handle);
+    if (!clean || !binding.subjectHash) return null;
+    return this.mutex.runExclusive(async () => {
+      const existing = this.trees.get(clean);
+      if (!existing) return null;
+      const filtered = (existing.oauthBindings ?? []).filter(
+        (b) => b.provider !== binding.provider,
+      );
+      const updated: StoredTreeRecord = {
+        ...existing,
+        oauthBindings: [...filtered, binding],
+        updatedAt: new Date().toISOString(),
+      };
+      this.trees.set(clean, updated);
+      return toTreeMeta(updated);
+    });
+  }
+
+  async unbindOAuthAccount(
+    handle: string,
+    provider: OAuthProviderId,
+  ): Promise<TreeMeta | null> {
+    const clean = parseHandle(handle);
+    if (!clean) return null;
+    return this.mutex.runExclusive(async () => {
+      const existing = this.trees.get(clean);
+      if (!existing) return null;
+      const nextBindings = (existing.oauthBindings ?? []).filter(
+        (b) => b.provider !== provider,
+      );
+      const updated: StoredTreeRecord = {
+        ...existing,
+        oauthBindings: nextBindings,
+        updatedAt: new Date().toISOString(),
+      };
+      this.trees.set(clean, updated);
+      return toTreeMeta(updated);
+    });
+  }
+
+  async findHandlesByOAuth(
+    provider: OAuthProviderId,
+    subjectHash: string,
+  ): Promise<string[]> {
+    if (!subjectHash) return [];
+    return this.mutex.runExclusive(async () => {
+      const matches: string[] = [];
+      for (const [handle, rec] of this.trees.entries()) {
+        if (
+          rec.oauthBindings?.some(
+            (b) => b.provider === provider && b.subjectHash === subjectHash,
+          )
+        ) {
+          matches.push(handle);
+        }
+      }
+      return matches.sort();
+    });
+  }
+
+  async deleteTree(handle: string): Promise<boolean> {
+    const clean = parseHandle(handle);
+    if (!clean) return false;
+    return this.mutex.runExclusive(async () => {
+      const existed = this.trees.delete(clean);
+      this.idempotency.delete(clean);
+      this.pushStates.delete(clean);
+      return existed;
     });
   }
 
