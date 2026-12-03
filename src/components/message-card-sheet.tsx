@@ -305,10 +305,12 @@ export function MessageCardSheet({
         reply: replyDraft,
         vibe,
       });
-      if (res.status === "downloaded") {
+      if (res.status === "shared" || res.status === "downloaded") {
         onMarkReplied?.(message.id);
         setFeedback(
-          `Downloaded Full-HD 1080×1920 60fps Letter Video (.${res.ext ?? "webm"}).`,
+          res.status === "shared"
+            ? "Opened system share sheet with Story video."
+            : `Downloaded 1080×1920 Letter Story Video (.${res.ext ?? "webm"}).`,
         );
       } else if (res.status === "unsupported") {
         setFeedback(

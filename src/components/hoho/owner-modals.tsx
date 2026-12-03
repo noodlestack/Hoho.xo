@@ -117,7 +117,11 @@ export function OwnerModals({
           handle: activeHandle,
           displayName: config.displayName,
           prompt: config.prompt,
+          shape: config.shape,
+          supporter: config.supporter,
+          showSnow: config.showSnow,
         }}
+        ornaments={messages.filter((m) => activeOrnamentIds.has(m.id))}
         onClose={() => setInviteSheetOpen(false)}
         onResult={(outcome) => {
           if (outcome === "shared") {

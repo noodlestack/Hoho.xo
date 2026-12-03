@@ -1,11 +1,13 @@
 "use client";
 
-import { Eye, Film, Share2, X } from "lucide-react";
+import { Eye, Film, Share2, Smartphone, X } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Drawer } from "vaul";
+import type { TreeMessage } from "@/lib/messages";
 import {
   exportInviteReelClip,
+  exportPhoneWallpaperPng,
   INVITE_TEMPLATES,
   renderInviteStoryCardDataUrl,
   shareOrDownloadPngDataUrl,
@@ -20,7 +22,13 @@ interface InviteStorySheetProps {
   open: boolean;
   treeUrl: string;
   theme: TreeTheme;
-  config: Pick<TreeConfig, "handle" | "displayName" | "prompt">;
+  config: Pick<
+    TreeConfig,
+    "handle" | "displayName" | "prompt" | "shape" | "supporter" | "showSnow"
+  >;
+  ornaments?: ReadonlyArray<
+    Pick<TreeMessage, "id" | "ornamentType" | "colorIdx">
+  >;
   onClose: () => void;
   onResult?: (outcome: "shared" | "downloaded" | "failed") => void;
 }
@@ -30,6 +38,7 @@ export function InviteStorySheet({
   treeUrl,
   theme,
   config,
+  ornaments = [],
   onClose,
   onResult,
 }: InviteStorySheetProps) {
@@ -39,6 +48,7 @@ export function InviteStorySheet({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reelBusy, setReelBusy] = useState(false);
+  const [wallpaperBusy, setWallpaperBusy] = useState(false);
   const [reelStatus, setReelStatus] = useState("");
 
   const activeFormat =
@@ -114,7 +124,7 @@ export function InviteStorySheet({
   async function handleExportReel() {
     setReelBusy(true);
     setReelStatus(
-      "Recording Full-HD 1080×1920 60fps Video Reel with holiday chimes...",
+      "Recording 6.6s 9:16 looping Story video (Tree → Twinkle → QR morph)...",
     );
     try {
       const result = await exportInviteReelClip(
@@ -123,9 +133,11 @@ export function InviteStorySheet({
         config,
         template,
       );
-      if (result.status === "downloaded") {
+      if (result.status === "shared") {
+        setReelStatus("Opened Story share sheet with 6.6s looping video.");
+      } else if (result.status === "downloaded") {
         setReelStatus(
-          `Downloaded Full-HD 1080×1920 60fps Video Reel (.${result.ext ?? "webm"}).`,
+          `Downloaded 6.6s 1080×1920 Story loop (.${result.ext ?? "webm"}).`,
         );
       } else if (result.status === "unsupported") {
         setReelStatus(
@@ -136,6 +148,28 @@ export function InviteStorySheet({
       }
     } finally {
       setReelBusy(false);
+    }
+  }
+
+  async function handleExportWallpaper() {
+    setWallpaperBusy(true);
+    setReelStatus("Rendering clean 1170×2532 Phone Wallpaper PNG...");
+    try {
+      const outcome = await exportPhoneWallpaperPng(
+        theme,
+        config,
+        ornaments,
+        treeUrl,
+      );
+      if (outcome === "shared") {
+        setReelStatus("Opened share sheet with Phone Wallpaper PNG.");
+      } else if (outcome === "downloaded") {
+        setReelStatus("Downloaded clean 1170×2532 Phone Wallpaper PNG.");
+      } else {
+        setReelStatus("Wallpaper export cancelled.");
+      }
+    } finally {
+      setWallpaperBusy(false);
     }
   }
 
@@ -156,8 +190,8 @@ export function InviteStorySheet({
           <div className="sheet-header">
             <div>
               <Drawer.Description className="sheet-eyebrow">
-                {activeFormat.exportWidth}×{activeFormat.exportHeight} Ultra-HD
-                Image &amp; 1080p60 Video
+                {activeFormat.exportWidth}×{activeFormat.exportHeight} Card ·
+                6.6s Story Video · Lock-Screen Wallpaper
               </Drawer.Description>
               <Drawer.Title className="sheet-title" id="invite-story-title">
                 Share &amp; Export
@@ -270,8 +304,8 @@ export function InviteStorySheet({
           ) : (
             <p className="tree-meta-line">
               High-contrast QR redirects directly to{" "}
-              <strong>{treeUrl.replace(/^https?:\/\//i, "")}</strong> so friends
-              can message you immediately.
+              <strong>{treeUrl.replace(/^https?:\/\//i, "")}</strong> with clear
+              space for your Instagram Link Sticker.
             </p>
           )}
 
@@ -292,15 +326,28 @@ export function InviteStorySheet({
             <button
               type="button"
               className="secondary-btn"
-              disabled={reelBusy || busy}
+              disabled={reelBusy || busy || wallpaperBusy}
               onClick={() => void handleExportReel()}
             >
               <Film size={15} strokeWidth={2} aria-hidden="true" />
               <span>
-                {reelBusy ? "Recording 1080p..." : "Export 1080p60 Video"}
+                {reelBusy ? "Recording 6.6s..." : "6.6s Tree→QR Video"}
               </span>
             </button>
           </div>
+          <button
+            type="button"
+            className="secondary-btn w-full"
+            disabled={wallpaperBusy || reelBusy || busy}
+            onClick={() => void handleExportWallpaper()}
+          >
+            <Smartphone size={15} strokeWidth={2} aria-hidden="true" />
+            <span>
+              {wallpaperBusy
+                ? "Rendering Wallpaper..."
+                : "Phone Wallpaper PNG (Zero UI Chrome)"}
+            </span>
+          </button>
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>

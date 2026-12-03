@@ -51,6 +51,15 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/t/:handle/opengraph-image",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=60, stale-while-revalidate=300",
+          },
+        ],
+      },
+      {
         source: "/:path*",
         headers: [
           { key: "X-DNS-Prefetch-Control", value: "on" },
