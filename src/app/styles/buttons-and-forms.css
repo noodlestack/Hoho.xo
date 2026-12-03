@@ -32,8 +32,12 @@
 }
 
 .primary-btn:disabled {
-  opacity: 0.42;
-  filter: grayscale(0.35);
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+  color: var(--text-dim);
+  opacity: 1;
+  filter: none;
   cursor: not-allowed;
   transform: none;
 }

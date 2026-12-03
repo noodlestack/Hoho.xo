@@ -542,6 +542,7 @@ export function HohoExperience({
           activeHandle={activeHandle}
           config={config}
           theme={theme}
+          visibleCount={controls.visibleCount}
           isOnline={isOnline}
           visitorSnap={visitor.visitorSnap}
           onVisitorSnapChange={visitor.handleVisitorSnapChange}

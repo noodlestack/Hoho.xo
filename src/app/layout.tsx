@@ -141,6 +141,28 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           }}
         />
         <SwRegister />
+        <noscript>
+          <div
+            style={{
+              padding: "24px",
+              background: "#0B0D12",
+              color: "#F6F2E9",
+              fontFamily: "monospace",
+              textAlign: "center",
+            }}
+          >
+            <pre aria-label="ASCII Christmas Tree">{`    *
+   /+\\
+  * . +
+ /+ x .\\
+x + * . x
+   |||`}</pre>
+            <p>
+              Hoho.xo — Enable JavaScript to rotate the 3D ASCII Christmas tree,
+              scan the QR card, or send an anonymous holiday note.
+            </p>
+          </div>
+        </noscript>
         {children}
         <Toaster
           theme="dark"

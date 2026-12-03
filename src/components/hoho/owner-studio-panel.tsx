@@ -159,8 +159,18 @@ export function OwnerStudioPanel({
                   {config.supporter ? (
                     <span className="supporter-badge">★ Supporter</span>
                   ) : null}
-                  <span>·</span>
+                  {config.instagramHandle ? (
+                    <a
+                      href={`https://instagram.com/${encodeURIComponent(config.instagramHandle)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-xs text-[var(--accent)] hover:underline"
+                    >
+                      IG @{config.instagramHandle} ↗
+                    </a>
+                  ) : null}
                   <span className="bio-status-inline">
+                    <span aria-hidden="true">·</span>
                     <span
                       className={[
                         "status-dot",
@@ -189,10 +199,12 @@ export function OwnerStudioPanel({
             <p className="bio-prompt-text">{config.prompt}</p>
             {daysToChristmas !== null ? (
               <span className="countdown-pill">
-                🎄{" "}
-                {daysToChristmas === 0
-                  ? "Merry Christmas!"
-                  : `${daysToChristmas} ${daysToChristmas === 1 ? "day" : "days"} to Christmas`}
+                <TreePine size={12} strokeWidth={2.1} aria-hidden="true" />
+                <span>
+                  {daysToChristmas === 0
+                    ? "Merry Christmas!"
+                    : `${daysToChristmas} ${daysToChristmas === 1 ? "day" : "days"} to Christmas`}
+                </span>
               </span>
             ) : null}
           </div>

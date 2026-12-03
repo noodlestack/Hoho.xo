@@ -77,27 +77,27 @@ export interface TreeConfig {
 }
 
 export const OWNER_PROMPT_PRESETS: string[] = [
-  "Send me an anonymous holiday letter before Christmas 🎄",
+  "Paskong chika o confession — hang it on my tree.",
   "One honest thing you never told me this year?",
-  "Leave a Christmas wish, memory, or confession on my tree ✨",
+  "Leave a holiday wish, favorite memory, or tiny truth on my tree.",
+  "Isang bagay na gusto mong sabihin bago matapos ang taon?",
   "What's your favorite memory with me in 2026?",
-  "Drop a song, a wish, or a tiny truth anonymously.",
-  "Write me a secret holiday letter — I'll unwrap it by the tree!",
+  "Drop a song, a wish, or a quiet thank-you anonymously.",
+  "Write me a secret holiday letter — sealed until I unfold it.",
+  "Anong kanta ang unang naaalala mo kapag naiisip mo ako?",
   "What's one thing you hope happens for us in the new year?",
-  "Leave a little kindness (or festive chaos) on my tree 🎁",
-  "Which holiday song reminds you of me? Drop it anonymously.",
-  "Say what's on your heart — sealed & anonymous until unwrapped.",
+  "Say what's on your heart — 100% anonymous on my tree.",
 ];
 
 export const VISITOR_IDEA_PROMPTS: string[] = [
-  "I always smile whenever you...",
+  "Paskong confession: matagal ko nang gustong sabihin na...",
   "My favorite memory with you this year was...",
   "Before this year ends, I hope you know...",
-  "Thank you for always being the person who...",
-  "I lowkey miss hanging out when we...",
+  "Salamat kasi ikaw lagi yung taong...",
+  "I always smile whenever you...",
   "A song that always reminds me of you is...",
+  "Lowkey namimiss ko nung...",
   "My biggest Christmas wish for you is...",
-  "You probably didn't realize it, but you really helped me when...",
 ];
 
 const CONFIG_STORAGE_PREFIX = "hoho_xo_config_v2";

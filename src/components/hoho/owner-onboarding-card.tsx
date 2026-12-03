@@ -53,16 +53,16 @@ export function OwnerOnboardingCard({
   onRegister,
   onLogin,
 }: OwnerOnboardingCardProps) {
-  const [authTab, setAuthTab] = useState<"create" | "login">(
-    initialHandle ? "login" : "create",
-  );
+  const [authTab, setAuthTab] = useState<"create" | "login">("create");
   const [step, setStep] = useState<1 | 2>(1);
   const [displayName, setDisplayName] = useState<string>(
     config.displayName && !config.displayName.startsWith("@")
       ? config.displayName
       : "",
   );
-  const [handleInput, setHandleInput] = useState<string>(initialHandle);
+  const [handleInput, setHandleInput] = useState<string>("");
+  const [loginHandleInput, setLoginHandleInput] =
+    useState<string>(initialHandle);
   const [password, setPassword] = useState<string>("");
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [promptIdx, setPromptIdx] = useState<number>(0);
@@ -122,7 +122,8 @@ export function OwnerOnboardingCard({
     event.preventDefault();
     setLocalHint("");
     clearAuthError();
-    if (!cleanHandle) {
+    const targetLoginHandle = parseHandle(loginHandleInput);
+    if (!targetLoginHandle) {
       setLocalHint("Enter your @handle first.");
       return;
     }
@@ -130,7 +131,7 @@ export function OwnerOnboardingCard({
       setLocalHint("Enter your password to log in.");
       return;
     }
-    await onLogin({ handle: cleanHandle, password });
+    await onLogin({ handle: targetLoginHandle, password });
   }
 
   function cycleGreetingPrompt() {
@@ -440,9 +441,9 @@ export function OwnerOnboardingCard({
                 maxLength={20}
                 autoCapitalize="none"
                 autoCorrect="off"
-                value={handleInput}
+                value={loginHandleInput}
                 onChange={(e) => {
-                  setHandleInput(sanitizeHandle(e.target.value));
+                  setLoginHandleInput(sanitizeHandle(e.target.value));
                   if (localHint) setLocalHint("");
                   clearAuthError();
                 }}
@@ -510,20 +511,26 @@ export function OwnerOnboardingCard({
         </form>
       )}
 
-      <div className="onboarding-how-box" aria-label="How Hoho.xo works">
-        <div className="onboarding-how-item">
-          <span className="onboarding-how-num">1</span>
-          <span>Claim your @handle &amp; share your QR or bio link</span>
-        </div>
-        <div className="onboarding-how-item">
-          <span className="onboarding-how-num">2</span>
-          <span>Friends pick an ornament &amp; write an anonymous letter</span>
-        </div>
-        <div className="onboarding-how-item">
-          <span className="onboarding-how-num">3</span>
-          <span>Tap ornaments to unfold letters &amp; export HD keepsakes</span>
-        </div>
-      </div>
+      {authTab === "create" && initialHandle ? (
+        <button
+          type="button"
+          className="dice-btn self-start"
+          onClick={() => {
+            setLoginHandleInput(initialHandle);
+            switchAuthTab("login");
+          }}
+        >
+          <LogIn size={13} strokeWidth={2} aria-hidden="true" />
+          <span>Returning to @{initialHandle}? Log in →</span>
+        </button>
+      ) : null}
+
+      <p
+        className="tree-meta-line border-t border-white/10 pt-2.5 font-mono text-[10.5px] tracking-wide"
+        aria-label="How Hoho.xo works"
+      >
+        01 CLAIM · 02 SHARE QR · 03 UNFOLD LETTERS
+      </p>
     </div>
   );
 }

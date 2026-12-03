@@ -1,6 +1,6 @@
 "use client";
 
-import { Dices, Mail, Send } from "lucide-react";
+import { Dices, Mail, Send, TreePine } from "lucide-react";
 import Link from "next/link";
 import type {
   Dispatch,
@@ -47,7 +47,6 @@ interface VisitorComposePanelProps {
 export function VisitorComposePanel({
   activeHandle,
   config,
-  theme,
   avatarGlyph,
   daysToChristmas,
   visibleCount,
@@ -87,20 +86,36 @@ export function VisitorComposePanel({
             <p className="bio-name">{recipientDisplay}</p>
             <p className="bio-handle-line">
               <span>@{activeHandle}</span>
-              <span>·</span>
-              <span>{theme.label}</span>
-              <span>·</span>
+              {config.instagramHandle ? (
+                <a
+                  href={`https://instagram.com/${encodeURIComponent(config.instagramHandle)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-xs text-[var(--accent)] hover:underline"
+                >
+                  IG @{config.instagramHandle} ↗
+                </a>
+              ) : null}
               <span className="bio-status-inline">
+                <span aria-hidden="true">·</span>
                 <span
                   className={[
                     "status-dot",
-                    config.pauseInbox ? "is-paused" : "",
+                    config.pauseInbox || visibleCount >= 1000
+                      ? "is-paused"
+                      : "",
                   ]
                     .filter(Boolean)
                     .join(" ")}
                   aria-hidden="true"
                 />
-                <span>{config.pauseInbox ? "Paused" : "Open"}</span>
+                <span>
+                  {config.pauseInbox
+                    ? "Paused"
+                    : visibleCount >= 1000
+                      ? "Tree full"
+                      : "Open"}
+                </span>
               </span>
             </p>
           </div>
@@ -109,10 +124,12 @@ export function VisitorComposePanel({
         <div className="visitor-meta-pills">
           {daysToChristmas !== null ? (
             <span className="countdown-pill">
-              🎄{" "}
-              {daysToChristmas === 0
-                ? "Merry Christmas!"
-                : `${daysToChristmas} ${daysToChristmas === 1 ? "day" : "days"} to Christmas`}
+              <TreePine size={12} strokeWidth={2.1} aria-hidden="true" />
+              <span>
+                {daysToChristmas === 0
+                  ? "Merry Christmas!"
+                  : `${daysToChristmas} ${daysToChristmas === 1 ? "day" : "days"} to Christmas`}
+              </span>
             </span>
           ) : null}
           <span className="tree-count-pill">
@@ -122,11 +139,24 @@ export function VisitorComposePanel({
       </div>
 
       {config.pauseInbox ? (
-        <div className="paused-banner">
-          <strong>Letterbox paused</strong>
-          <span>@{activeHandle} has paused new holiday letters right now.</span>
+        <div className="paused-banner" role="status">
+          <strong>Letterbox tucked in for now</strong>
+          <span>
+            @{activeHandle} has paused new anonymous holiday notes at the
+            moment.
+          </span>
           <Link href="/" className="make-tree-link">
             Plant your own tree →
+          </Link>
+        </div>
+      ) : visibleCount >= 1000 ? (
+        <div className="paused-banner" role="status">
+          <strong>Every branch is glowing full!</strong>
+          <span>
+            @{activeHandle}&apos;s tree has reached its 1,000-letter capacity.
+          </span>
+          <Link href="/" className="make-tree-link">
+            Plant your own holiday tree →
           </Link>
         </div>
       ) : visitorSentOrnament ? (

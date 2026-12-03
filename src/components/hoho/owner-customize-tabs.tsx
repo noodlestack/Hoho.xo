@@ -12,6 +12,7 @@ import { useState, type FormEvent } from "react";
 import type { StudioTab } from "@/components/hoho/experience-helpers";
 import type { ChristmasTrack } from "@/lib/sound";
 import {
+  parseInstagramHandle,
   TREE_AVATARS,
   TREE_SCENERIES,
   TREE_SHAPES,
@@ -300,6 +301,42 @@ export function OwnerCustomizeTabs({
             updateConfig({ displayName: event.target.value })
           }
         />
+      </div>
+
+      <div className="edit-field">
+        <label htmlFor={`${idPrefix}ig-input`} className="section-label">
+          Instagram @handle (optional profile link)
+        </label>
+        <div className="handle-prefix-wrap">
+          <span className="handle-at-prefix" aria-hidden="true">
+            @
+          </span>
+          <input
+            id={`${idPrefix}ig-input`}
+            type="text"
+            className="social-input has-at-prefix is-mono"
+            placeholder="your.instagram (plain link, no login)"
+            maxLength={30}
+            autoCapitalize="none"
+            autoCorrect="off"
+            value={config.instagramHandle ?? ""}
+            onChange={(event) => {
+              const cleaned = event.target.value
+                .replace(/^@+/, "")
+                .toLowerCase()
+                .replace(/[^a-z0-9._]/g, "")
+                .slice(0, 30);
+              updateConfig({
+                instagramHandle: parseInstagramHandle(cleaned) || cleaned,
+              });
+            }}
+            onBlur={(event) =>
+              updateConfig({
+                instagramHandle: parseInstagramHandle(event.target.value),
+              })
+            }
+          />
+        </div>
       </div>
 
       <div className="edit-field">

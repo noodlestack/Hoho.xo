@@ -258,6 +258,15 @@ export function useVisitorComposer({
           if (res.status >= 400 && res.status < 500) {
             composeSubmitKeyRef.current = null;
           }
+          if (res.status === 429) {
+            const rawErr = data.error ?? "";
+            setSubmitError(
+              rawErr.toLowerCase().includes("full")
+                ? `Every branch on @${activeHandle}'s tree is glowing full right now.`
+                : "Easy on the sleigh bells — wait a moment before hanging another note. Your draft is safe.",
+            );
+            return;
+          }
           setSubmitError(data.error ?? "Could not hang ornament right now.");
           return;
         }

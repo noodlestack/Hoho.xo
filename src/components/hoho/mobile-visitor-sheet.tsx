@@ -26,6 +26,7 @@ interface MobileVisitorSheetProps {
   activeHandle: string;
   config: TreeConfig;
   theme: TreeTheme;
+  visibleCount?: number;
   isOnline: boolean;
   visitorSnap: number | string | null;
   onVisitorSnapChange: (snap: number | string | null) => void;
@@ -53,6 +54,7 @@ export function MobileVisitorSheet({
   activeHandle,
   config,
   theme,
+  visibleCount = 0,
   isOnline,
   visitorSnap,
   onVisitorSnapChange,
@@ -184,13 +186,25 @@ export function MobileVisitorSheet({
               </div>
             ) : null}
             {config.pauseInbox ? (
-              <div className="paused-banner">
-                <strong>Letterbox paused</strong>
+              <div className="paused-banner" role="status">
+                <strong>Letterbox tucked in for now</strong>
                 <span>
-                  @{activeHandle} has paused new holiday letters right now.
+                  @{activeHandle} has paused new anonymous holiday notes right
+                  now.
                 </span>
                 <Link href="/" className="make-tree-link">
                   Plant your own tree →
+                </Link>
+              </div>
+            ) : visibleCount >= 1000 ? (
+              <div className="paused-banner" role="status">
+                <strong>Every branch is glowing full!</strong>
+                <span>
+                  @{activeHandle}&apos;s tree has reached its 1,000-letter
+                  capacity.
+                </span>
+                <Link href="/" className="make-tree-link">
+                  Plant your own holiday tree →
                 </Link>
               </div>
             ) : visitorSentOrnament ? (
