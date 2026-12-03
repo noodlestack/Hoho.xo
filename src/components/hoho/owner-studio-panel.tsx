@@ -22,6 +22,7 @@ import { OwnerCustomizeTabs } from "@/components/hoho/owner-customize-tabs";
 import { VAPID_PUBLIC_KEY } from "@/components/hoho/use-push-subscription";
 import type { TreeMessage } from "@/lib/messages";
 import type { ChristmasTrack } from "@/lib/sound";
+import type { OAuthProviderId } from "@/lib/store";
 import type { TreeConfig } from "@/lib/tree-config";
 
 interface OwnerStudioPanelProps {
@@ -57,6 +58,11 @@ interface OwnerStudioPanelProps {
   onToggleSound: (enabled: boolean) => void;
   onCycleOwnerPrompt: () => void;
   hasPassword: boolean;
+  googleEnabled?: boolean;
+  linkedProviders?: OAuthProviderId[];
+  onConnectGoogle?: () => Promise<void>;
+  onDisconnectGoogle?: () => Promise<boolean>;
+  onDeleteTree?: () => Promise<boolean>;
   onUpdatePassword: (newPassword: string) => Promise<boolean>;
   onLogout: () => Promise<void>;
 }
@@ -95,6 +101,11 @@ export function OwnerStudioPanel({
   onToggleSound,
   onCycleOwnerPrompt,
   hasPassword,
+  googleEnabled,
+  linkedProviders,
+  onConnectGoogle,
+  onDisconnectGoogle,
+  onDeleteTree,
   onUpdatePassword,
   onLogout,
 }: OwnerStudioPanelProps) {
@@ -370,6 +381,11 @@ export function OwnerStudioPanel({
           onToggleSound={onToggleSound}
           onCycleOwnerPrompt={onCycleOwnerPrompt}
           hasPassword={hasPassword}
+          googleEnabled={googleEnabled}
+          linkedProviders={linkedProviders}
+          onConnectGoogle={onConnectGoogle}
+          onDisconnectGoogle={onDisconnectGoogle}
+          onDeleteTree={onDeleteTree}
           onUpdatePassword={onUpdatePassword}
           onLogout={onLogout}
         />

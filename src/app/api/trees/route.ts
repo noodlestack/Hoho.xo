@@ -78,6 +78,9 @@ export async function POST(request: Request) {
         handle: verifiedOwner.handle,
         created: false,
         hasPassword: Boolean(verifiedOwner.passwordHash),
+        linkedProviders: (verifiedOwner.oauthBindings ?? []).map(
+          (b) => b.provider,
+        ),
         config: verifiedOwner.config,
         messages: verifiedOwner.messages,
       },
@@ -126,6 +129,9 @@ export async function POST(request: Request) {
             handle: verifiedOwner.handle,
             created: false,
             hasPassword,
+            linkedProviders: (verifiedOwner.oauthBindings ?? []).map(
+              (b) => b.provider,
+            ),
             config: verifiedOwner.config,
             messages: verifiedOwner.messages,
           },
@@ -221,6 +227,7 @@ export async function POST(request: Request) {
       handle: result.record.handle,
       created: result.created,
       hasPassword,
+      linkedProviders: result.linkedProviders,
       ...(result.ownerToken && !payload.mode
         ? { ownerKey: result.ownerToken }
         : {}),

@@ -213,8 +213,10 @@ export async function claimOrVerifyTree(
     if (!oauthMatched && !password && !providedToken) {
       return {
         ok: false,
-        status: 400,
-        error: "Enter your password to log in.",
+        status: oauthOption ? 401 : 400,
+        error: oauthOption
+          ? "This Google account is not linked to that handle."
+          : "Enter your password to log in.",
       };
     }
 

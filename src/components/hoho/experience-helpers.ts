@@ -9,6 +9,7 @@ export interface ClaimApiResponse {
   handle?: string;
   created?: boolean;
   hasPassword?: boolean;
+  linkedProviders?: Array<"google" | "facebook">;
   ownerKey?: string;
   config?: TreeConfig;
   messages?: TreeMessage[];

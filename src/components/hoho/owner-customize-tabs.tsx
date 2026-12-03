@@ -2,15 +2,19 @@
 
 import {
   Dices,
+  Link2,
+  Link2Off,
   ListMusic,
   Lock,
   LogOut,
   Music,
   SkipForward,
+  Trash2,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { StudioTab } from "@/components/hoho/experience-helpers";
 import type { ChristmasTrack } from "@/lib/sound";
+import type { OAuthProviderId } from "@/lib/store";
 import {
   parseInstagramHandle,
   TREE_AVATARS,
@@ -36,11 +40,16 @@ export interface OwnerCustomizeTabsProps {
   onToggleSound: (enabled: boolean) => void;
   onCycleOwnerPrompt: () => void;
   hasPassword: boolean;
+  googleEnabled?: boolean;
+  linkedProviders?: OAuthProviderId[];
+  onConnectGoogle?: () => Promise<void>;
+  onDisconnectGoogle?: () => Promise<boolean>;
+  onDeleteTree?: () => Promise<boolean>;
   onUpdatePassword: (newPassword: string) => Promise<boolean>;
   onLogout: () => Promise<void>;
 }
 
-/** Renders the owner Style (theme, topper, silhouette, scenery, playlist) and Settings (prompt, filters, password, sign-out) tabs. */
+/** Renders the owner Style (theme, topper, silhouette, scenery, playlist) and Settings (prompt, filters, password, Google recovery, delete) tabs. */
 export function OwnerCustomizeTabs({
   idPrefix = "owner-",
   studioTab,
@@ -56,11 +65,20 @@ export function OwnerCustomizeTabs({
   onToggleSound,
   onCycleOwnerPrompt,
   hasPassword,
+  googleEnabled = false,
+  linkedProviders = [],
+  onConnectGoogle,
+  onDisconnectGoogle,
+  onDeleteTree,
   onUpdatePassword,
   onLogout,
 }: OwnerCustomizeTabsProps) {
   const [newPassword, setNewPassword] = useState("");
   const [savingPw, setSavingPw] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState(false);
+  const [confirmDeleteTree, setConfirmDeleteTree] = useState(false);
+  const [deletingTree, setDeletingTree] = useState(false);
+  const isGoogleLinked = linkedProviders.includes("google");
 
   async function handleSavePassword(event: FormEvent) {
     event.preventDefault();
@@ -447,6 +465,102 @@ export function OwnerCustomizeTabs({
             <span>{savingPw ? "Saving..." : "Save"}</span>
           </button>
         </form>
+
+        {googleEnabled || isGoogleLinked ? (
+          <div className="border-t border-white/10 pt-2.5">
+            {isGoogleLinked ? (
+              <div className="flex items-center justify-between gap-2">
+                <span className="tree-meta-line">
+                  Google recovery linked (opaque ID hash only)
+                </span>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  disabled={oauthBusy}
+                  onClick={async () => {
+                    if (!onDisconnectGoogle) return;
+                    setOauthBusy(true);
+                    try {
+                      await onDisconnectGoogle();
+                    } finally {
+                      setOauthBusy(false);
+                    }
+                  }}
+                >
+                  <Link2Off size={14} strokeWidth={2} aria-hidden="true" />
+                  <span>
+                    {oauthBusy ? "Disconnecting..." : "Disconnect Google"}
+                  </span>
+                </button>
+              </div>
+            ) : onConnectGoogle ? (
+              <button
+                type="button"
+                className="secondary-btn w-full"
+                disabled={oauthBusy}
+                onClick={async () => {
+                  setOauthBusy(true);
+                  try {
+                    await onConnectGoogle();
+                  } finally {
+                    setOauthBusy(false);
+                  }
+                }}
+              >
+                <Link2 size={14} strokeWidth={2} aria-hidden="true" />
+                <span>Connect Google for cross-device recovery</span>
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {onDeleteTree ? (
+          <div className="border-t border-white/10 pt-2.5">
+            {!confirmDeleteTree ? (
+              <button
+                type="button"
+                className="danger-btn w-full"
+                onClick={() => setConfirmDeleteTree(true)}
+              >
+                <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+                <span>Delete my tree and data</span>
+              </button>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <p className="tree-meta-line text-[#ffb3b5]">
+                  Permanently delete @{activeHandle}, all ornaments, letters,
+                  and recovery links? This cannot be undone.
+                </p>
+                <div className="owner-action-row">
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    disabled={deletingTree}
+                    onClick={() => setConfirmDeleteTree(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="danger-btn"
+                    disabled={deletingTree}
+                    onClick={async () => {
+                      setDeletingTree(true);
+                      try {
+                        await onDeleteTree();
+                      } finally {
+                        setDeletingTree(false);
+                        setConfirmDeleteTree(false);
+                      }
+                    }}
+                  >
+                    {deletingTree ? "Deleting..." : "Confirm delete"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -273,6 +273,13 @@ export function HohoExperience({
     authSubmitting: ownerSession.authSubmitting,
     authError: ownerSession.ownerClaimError,
     clearAuthError: () => ownerSession.setOwnerClaimError(""),
+    oauthStatus: ownerSession.oauthStatus,
+    onStartGoogleSignIn: () => ownerSession.startGoogleSignInFlow("/"),
+    onUnlockWithGoogle: async (handle: string) => {
+      const ok = await ownerSession.unlockWithGoogle(handle);
+      if (ok) setStudioTab("share");
+      return ok;
+    },
     onHandleDraftChange: ownerSession.setHandleDraft,
     onPreviewConfigChange: controls.updateConfig,
     onRegister: async (input: {
@@ -280,6 +287,7 @@ export function HohoExperience({
       displayName: string;
       password: string;
       configOverride?: Partial<TreeConfig>;
+      bindOAuth?: boolean;
     }) => {
       const ok = await ownerSession.registerTreeAccount(input);
       if (ok) {
@@ -458,6 +466,13 @@ export function HohoExperience({
                   onToggleSound={setSoundEnabled}
                   onCycleOwnerPrompt={controls.handleCycleOwnerPrompt}
                   hasPassword={ownerSession.hasPassword}
+                  googleEnabled={ownerSession.oauthStatus.googleEnabled}
+                  linkedProviders={ownerSession.linkedProviders}
+                  onConnectGoogle={ownerSession.connectGoogleToActiveTree}
+                  onDisconnectGoogle={
+                    ownerSession.disconnectGoogleFromActiveTree
+                  }
+                  onDeleteTree={ownerSession.deleteActiveTreeAndData}
                   onUpdatePassword={ownerSession.updateOwnerPassword}
                   onLogout={ownerSession.logoutOwner}
                 />
@@ -532,6 +547,15 @@ export function HohoExperience({
           onToggleSound={setSoundEnabled}
           onCycleOwnerPrompt={controls.handleCycleOwnerPrompt}
           hasPassword={ownerSession.hasPassword}
+          googleEnabled={ownerSession.oauthStatus.googleEnabled}
+          linkedProviders={ownerSession.linkedProviders}
+          onConnectGoogle={ownerSession.connectGoogleToActiveTree}
+          onDisconnectGoogle={ownerSession.disconnectGoogleFromActiveTree}
+          onDeleteTree={async () => {
+            const ok = await ownerSession.deleteActiveTreeAndData();
+            if (ok) setMobileSheetOpen(false);
+            return ok;
+          }}
           onUpdatePassword={ownerSession.updateOwnerPassword}
           onLogout={ownerSession.logoutOwner}
         />
