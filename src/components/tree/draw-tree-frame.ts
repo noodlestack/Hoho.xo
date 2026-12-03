@@ -12,8 +12,12 @@ import {
   drawBackdropParticles,
   drawTreeGlowAndGround,
 } from "@/components/tree/draw-backdrop";
-import { drawFoliageAndTopper } from "@/components/tree/draw-foliage-and-topper";
 import { drawQrPlateAndOrnaments } from "@/components/tree/draw-qr-and-ornaments";
+import {
+  drawFoliageWithSpriteAtlas,
+  drawSharedApexTopper,
+} from "@/features/tree/renderers/canvas-atlas-renderer";
+import type { WebGL2InstancedTreePass } from "@/features/tree/renderers/webgl2-instanced-renderer";
 import {
   TREE_HEIGHT,
   type QrMatrixResult,
@@ -84,9 +88,14 @@ export interface RenderTreeFrameParams {
     canvas: HTMLCanvasElement;
   } | null>;
   zBufferRef: MutableRefObject<Float32Array>;
+  cellInstBufRef: MutableRefObject<Int32Array>;
   cellGlyphRef: MutableRefObject<string[]>;
   cellColorRef: MutableRefObject<string[]>;
   cellAlphaRef: MutableRefObject<Float32Array>;
+  webglSurfaceRef: MutableRefObject<{
+    canvas: HTMLCanvasElement;
+    pass: WebGL2InstancedTreePass | null;
+  } | null>;
   growState: {
     foliage: number;
     garland: number;
@@ -118,9 +127,11 @@ export function renderTreeCanvasFrame({
   perfMonitorRef,
   glowSpriteRef,
   zBufferRef,
+  cellInstBufRef,
   cellGlyphRef,
   cellColorRef,
   cellAlphaRef,
+  webglSurfaceRef,
   growState,
   dropAnimRef,
   hoveredIdRef,
@@ -239,6 +250,7 @@ export function renderTreeCanvasFrame({
 
   if (zBufferRef.current.length !== cellTotal) {
     zBufferRef.current = new Float32Array(cellTotal);
+    cellInstBufRef.current = new Int32Array(cellTotal);
     cellGlyphRef.current = new Array<string>(cellTotal).fill("");
     cellColorRef.current = new Array<string>(cellTotal).fill("");
     cellAlphaRef.current = new Float32Array(cellTotal);
@@ -264,26 +276,6 @@ export function renderTreeCanvasFrame({
       : activeTier === "medium"
         ? 64
         : backdrop.flakes.length;
-
-  drawBackdropParticles(ctx, {
-    cssW,
-    cssH,
-    freeWidth,
-    stageCenterX,
-    stageCenterY,
-    isCompact,
-    fontSize,
-    fontFamily,
-    tSec,
-    qrMix: st.qrMix,
-    curReduced,
-    curSnow,
-    curScenery,
-    curTheme,
-    backdrop,
-    starLimit,
-    snowLimit,
-  });
 
   const cosY = Math.cos(effectiveYaw);
   const sinY = Math.sin(effectiveYaw);
@@ -315,52 +307,164 @@ export function renderTreeCanvasFrame({
     };
   };
 
-  const activeGlowCanvas = drawTreeGlowAndGround(ctx, {
-    curTheme,
-    glowSpriteRef,
-    bloomIntensity: Math.max(0, 1 - st.qrMix * 1.4),
-    activeScale,
-    stageCenterX,
-    stageCenterY,
-    topMix,
-    project3D,
-  });
+  const wglSurface = webglSurfaceRef.current;
+  let renderedViaWebGL2 = false;
 
-  drawFoliageAndTopper(ctx, {
-    curCloud,
-    curTheme,
-    curTopper,
-    curShape,
-    curReduced,
-    curShowGarland,
-    curSupporter: Boolean(curSupporter),
-    qrMix: st.qrMix,
-    targetQrMix: st.targetQrMix,
-    fromQrMix: st.fromQrMix,
-    inTransition: st.inTransition,
-    isQrMorph,
-    qrElapsedSec,
-    tSec,
-    cosY,
-    sinY,
-    topMix,
-    isCompact,
-    activeScale,
-    activeTier,
-    fontSize,
-    cellW,
-    cellH,
-    cols,
-    rows,
-    fontFamily,
-    grow: growState,
-    activeGlowCanvas,
-    zBuf: zBufferRef.current,
-    glyphBuf: cellGlyphRef.current,
-    colorBuf: cellColorRef.current,
-    alphaBuf: cellAlphaRef.current,
-    project3D,
-  });
+  if (wglSurface?.pass && wglSurface.pass.isReady()) {
+    // Render atmospheric sky washes (aurora/moon/hearth) beneath GPU glyph layer when active
+    if (curScenery !== "snowfall" && curScenery !== "blizzard") {
+      drawBackdropParticles(ctx, {
+        cssW,
+        cssH,
+        freeWidth,
+        stageCenterX,
+        stageCenterY,
+        isCompact,
+        fontSize,
+        fontFamily,
+        tSec,
+        qrMix: st.qrMix,
+        curReduced,
+        curSnow: false,
+        curScenery,
+        curTheme,
+        backdrop,
+        starLimit: 0,
+        snowLimit: 0,
+      });
+    }
+
+    renderedViaWebGL2 = wglSurface.pass.render({
+      cssW,
+      cssH,
+      dpr,
+      fontSize,
+      cellW,
+      cellH,
+      cols,
+      rows,
+      fontFamily,
+      stageCenterX,
+      stageCenterY,
+      activeScale,
+      topMix,
+      isCompact,
+      activeTier,
+      tSec,
+      cosY,
+      sinY,
+      qrMix: st.qrMix,
+      targetQrMix: st.targetQrMix,
+      fromQrMix: st.fromQrMix,
+      inTransition: st.inTransition,
+      isQrMorph,
+      qrElapsedSec,
+      curReduced,
+      curSnow,
+      curShowGarland,
+      curShape,
+      curScenery,
+      curTheme,
+      curCloud,
+      backdrop,
+      starLimit,
+      snowLimit,
+      grow: growState,
+      zBuf: zBufferRef.current,
+      cellInstBuf: cellInstBufRef.current,
+      project3D,
+    });
+
+    if (renderedViaWebGL2) {
+      ctx.drawImage(wglSurface.canvas, 0, 0, cssW, cssH);
+      const windWave = curReduced ? 0 : Math.sin(tSec * 0.7) * (1 - st.qrMix);
+      drawSharedApexTopper(ctx, {
+        curTopper,
+        curSupporter: Boolean(curSupporter),
+        curReduced,
+        starColor: curTheme.star,
+        glyphAlpha: Math.max(0, 1 - st.qrMix * 1.35),
+        tSec,
+        windWave,
+        activeScale,
+        fontSize,
+        cellW,
+        fontFamily,
+        starScale: growState.starScale,
+        project3D,
+      });
+    }
+  }
+
+  if (!renderedViaWebGL2) {
+    drawBackdropParticles(ctx, {
+      cssW,
+      cssH,
+      freeWidth,
+      stageCenterX,
+      stageCenterY,
+      isCompact,
+      fontSize,
+      fontFamily,
+      tSec,
+      qrMix: st.qrMix,
+      curReduced,
+      curSnow,
+      curScenery,
+      curTheme,
+      backdrop,
+      starLimit,
+      snowLimit,
+    });
+
+    const activeGlowCanvas = drawTreeGlowAndGround(ctx, {
+      curTheme,
+      glowSpriteRef,
+      bloomIntensity: Math.max(0, 1 - st.qrMix * 1.4),
+      activeScale,
+      stageCenterX,
+      stageCenterY,
+      topMix,
+      project3D,
+    });
+
+    drawFoliageWithSpriteAtlas(ctx, {
+      curCloud,
+      curTheme,
+      curTopper,
+      curShape,
+      curReduced,
+      curShowGarland,
+      curSupporter: Boolean(curSupporter),
+      qrMix: st.qrMix,
+      targetQrMix: st.targetQrMix,
+      fromQrMix: st.fromQrMix,
+      inTransition: st.inTransition,
+      isQrMorph,
+      qrElapsedSec,
+      tSec,
+      cosY,
+      sinY,
+      topMix,
+      isCompact,
+      activeScale,
+      activeTier,
+      fontSize,
+      cellW,
+      cellH,
+      cols,
+      rows,
+      fontFamily,
+      grow: growState,
+      activeGlowCanvas,
+      zBuf: zBufferRef.current,
+      glyphBuf: cellGlyphRef.current,
+      colorBuf: cellColorRef.current,
+      alphaBuf: cellAlphaRef.current,
+      project3D,
+      dpr,
+    });
+  }
 
   return drawQrPlateAndOrnaments(ctx, {
     now: effectiveNow,

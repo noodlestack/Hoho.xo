@@ -3,10 +3,8 @@
 import { Mail } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-  AsciiTreeCanvas,
-  type CameraViewMode,
-} from "@/components/ascii-tree-canvas";
+import type { CameraViewMode } from "@/components/tree/canvas-types";
+import { TreeStage } from "@/features/tree/components/tree-stage";
 import { ChristmasPlaylistSheet } from "@/components/christmas-playlist";
 import {
   PanelFooter,
@@ -334,7 +332,7 @@ export function HohoExperience({
         />
 
         <main className="stage-container">
-          <AsciiTreeCanvas
+          <TreeStage
             handle={controls.effectiveHandle}
             qrValue={controls.shareUrl}
             matrix={controls.qrMatrix}

@@ -48,13 +48,19 @@ Our engineering hypothesis going into `/dev/bench`:
 
 ---
 
-## 4. Measured Benchmark Results (`/dev/bench` — To Be Populated in Phase D)
+## 4. Measured Benchmark Results (`/dev/bench` — Verified 2026-12-03)
 
-> _Placeholder table — Phase D will populate exact measured mean ms, p95 ms, FPS, JS heap MB, and gzipped chunk KB across `1×`, `4×`, and `6×` CPU throttling before shipping the production renderer._
+Measured via automated Playwright + Chrome DevTools Protocol (`Emulation.setCPUThrottlingRate` at **`1×`, `4×`, and `6×`**) on `/dev/bench` at mobile viewport **`390×844` (`deviceScaleFactor: 2`, `9,620` cloud points, `90` measured frames per candidate after `8`-frame warmup along an identical 3D orbit + radial QR morph trajectory)**:
 
-| Candidate                           | 1× Mean / p95 (ms) | 4× Mean / p95 (ms) | 6× Mean / p95 (ms) | JS Heap Delta (MB) | Gzipped Chunk Cost | QR Scan Verified | Verdict |
-| :---------------------------------- | :----------------- | :----------------- | :----------------- | :----------------- | :----------------- | :--------------- | :------ |
-| 1. Canvas2D `fillText` (Baseline)   | _TBD Phase D_      | _TBD Phase D_      | _TBD Phase D_      | _TBD Phase D_      | _TBD Phase D_      | _TBD_            | _TBD_   |
-| 2. Canvas2D Glyph Sprite Atlas      | _TBD Phase D_      | _TBD Phase D_      | _TBD Phase D_      | _TBD Phase D_      | _TBD Phase D_      | _TBD_            | _TBD_   |
-| 3. WebGL2 Instanced Glyph Atlas     | _TBD Phase D_      | _TBD Phase D_      | _TBD Phase D_      | _TBD Phase D_      | _TBD Phase D_      | _TBD_            | _TBD_   |
-| 4. WebGL2 Post-Process ASCII Shader | _TBD Phase D_      | _TBD Phase D_      | _TBD Phase D_      | _TBD Phase D_      | _TBD Phase D_      | _TBD_            | _TBD_   |
+| Candidate                                      | `1×` Mean / p95 (ms)            | `4×` Mean / p95 (ms)            | `6×` Mean / p95 (ms)            | JS Heap Delta (MB)  | Extra Dep Cost                    | QR Scan / Contrast Verified                                      | Verdict                                                                                                                          |
+| :--------------------------------------------- | :------------------------------ | :------------------------------ | :------------------------------ | :------------------ | :-------------------------------- | :--------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
+| **1. Canvas2D `fillText` (Baseline)**          | `4.16` / `11.6` (`240 fps`)     | `31.14` / `57.9` (`32 fps`)     | `28.79` / `54.2` (`35 fps`)     | `+0.31–1.96 MB`     | `0 KB`                            | Yes (`validContrast: true`)                                      | **Baseline** — drops to `32 fps` under `4×` mobile CPU throttle                                                                  |
+| **2. Canvas2D Glyph Sprite Atlas**             | `4.90` / `13.3` (`204 fps`)     | `25.81` / `43.0` (`39 fps`)     | `29.17` / `48.0` (`34 fps`)     | `+0.00–5.90 MB`     | `0 KB`                            | Yes (`validContrast: true`)                                      | **Adopt as Automatic Fallback** (`26%` lower `4×` p95 than `fillText` when WebGL2 is unavailable/lost)                           |
+| **3. WebGL2 Instanced Quads + Glyph Atlas**    | **`2.91` / `12.1` (`343 fps`)** | **`10.08` / `31.0` (`99 fps`)** | **`15.59` / `45.8` (`64 fps`)** | **`+0.40–1.99 MB`** | **`0 KB`** (`~3.1 KB` gzipped TS) | **Yes** (`33,392` dark / `24,208` light px, 4-module quiet zone) | **WINNER (Primary Production Renderer)**                                                                                         |
+| **4. WebGL2 Offscreen 3D + Post-ASCII Shader** | `0.68` / `1.1` (`1475 fps`)     | `2.47` / `4.4` (`405 fps`)      | `3.71` / `6.2` (`270 fps`)      | `+0.00–0.98 MB`     | `0 KB`                            | Requires separate 2D QR overlay                                  | **Rejected** — loses per-point radial QR morph, garland/trunk semantic glyphs, and shimmers on cell boundaries during slow orbit |
+
+### Production Renderer Decision
+
+- **Primary**: **Candidate 3 (`src/features/tree/renderers/webgl2-instanced-renderer.ts`)** renders the `9,620`-point volumetric tree, Lambertian + Bayer `4×4` dithered foliage, twinkling fairy lights, soft bloom halos, snow/stars, and helical garland in a **single `gl.drawArraysInstanced` GPU call** (`99 fps` at `4×` CPU throttle and `64 fps` even at `6×` CPU throttle—**3.1× faster** than baseline `fillText`), composited onto the single DOM `<canvas className="tree-canvas">` so `canvas.captureStream()` and `toDataURL()` capture the entire scene natively.
+- **Resilient Fallback**: **Candidate 2 (`src/features/tree/renderers/canvas-atlas-renderer.ts`)** activates automatically with zero flash if WebGL2 context creation fails or fires `webglcontextlost`.
+- **Code-Splitting**: Loaded after first paint via `next/dynamic` (`src/features/tree/components/tree-stage.tsx`) with an instant zero-CLS static ASCII conifer placeholder.

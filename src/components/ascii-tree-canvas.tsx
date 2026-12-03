@@ -16,6 +16,10 @@ import {
   type CanvasPropsSnapshot,
 } from "@/components/tree/draw-tree-frame";
 import { useCanvasPointers } from "@/components/tree/use-canvas-pointers";
+import {
+  createWebGL2InstancedTreePass,
+  type WebGL2InstancedTreePass,
+} from "@/features/tree/renderers/webgl2-instanced-renderer";
 import { gsap } from "@/lib/gsap-init";
 import { generateQrTreeCloud } from "@/lib/qr-tree";
 import { ORNAMENT_TYPES } from "@/lib/tree-themes";
@@ -60,9 +64,14 @@ export const AsciiTreeCanvas = memo(function AsciiTreeCanvas({
   const [canvasFailed, setCanvasFailed] = useState(false);
 
   const zBufferRef = useRef<Float32Array>(new Float32Array(0));
+  const cellInstBufRef = useRef<Int32Array>(new Int32Array(0));
   const cellGlyphRef = useRef<string[]>([]);
   const cellColorRef = useRef<string[]>([]);
   const cellAlphaRef = useRef<Float32Array>(new Float32Array(0));
+  const webglSurfaceRef = useRef<{
+    canvas: HTMLCanvasElement;
+    pass: WebGL2InstancedTreePass | null;
+  } | null>(null);
   const yawRef = useRef<number>(0.25);
 
   const animStateRef = useRef<CanvasAnimState>({
@@ -299,6 +308,14 @@ export const AsciiTreeCanvas = memo(function AsciiTreeCanvas({
       return;
     }
 
+    if (!webglSurfaceRef.current && typeof document !== "undefined") {
+      const offCanvas = document.createElement("canvas");
+      webglSurfaceRef.current = {
+        canvas: offCanvas,
+        pass: createWebGL2InstancedTreePass(offCanvas),
+      };
+    }
+
     let rafId = 0;
     const lastTimeRef = { current: performance.now() };
     let hidden = document.hidden;
@@ -324,9 +341,11 @@ export const AsciiTreeCanvas = memo(function AsciiTreeCanvas({
         perfMonitorRef,
         glowSpriteRef,
         zBufferRef,
+        cellInstBufRef,
         cellGlyphRef,
         cellColorRef,
         cellAlphaRef,
+        webglSurfaceRef,
         growState: growStateRef.current,
         dropAnimRef,
         hoveredIdRef,
@@ -466,6 +485,8 @@ export const AsciiTreeCanvas = memo(function AsciiTreeCanvas({
       canvas.removeEventListener("wheel", handleWheel);
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
+      webglSurfaceRef.current?.pass?.dispose();
+      webglSurfaceRef.current = null;
     };
   }, [backdrop, debugHud, dragStateRef]);
 
