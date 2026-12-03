@@ -522,3 +522,34 @@ select:focus-visible {
   flex-shrink: 0;
   background: var(--accent);
 }
+
+/* React 19.3 / Next.js 16 View Transitions (non-blocking & reduced-motion safe) */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(.route-fade) {
+  animation: 150ms var(--ease-out) both hoho-vt-fade reverse;
+}
+
+::view-transition-new(.route-fade) {
+  animation: 220ms var(--ease-out) 60ms both hoho-vt-fade;
+}
+
+@keyframes hoho-vt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 120ms !important;
+    animation-delay: 0s !important;
+  }
+}

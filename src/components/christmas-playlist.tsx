@@ -114,37 +114,35 @@ export function ChristmasPlaylistSheet({
                 </span>
                 <p className="playlist-now-title">{snap.track.title}</p>
                 <p className="playlist-now-artist">
-                  {snap.mode === "recorded"
-                    ? `${snap.track.artist} · ${snap.track.license}`
-                    : "Celesta Music Box Arrangement"}
+                  {snap.mode === "carillon"
+                    ? `${snap.track.artist} · Warm Carillon`
+                    : `${snap.track.artist} · Celesta Music Box`}
                 </p>
               </div>
             </div>
 
-            {snap.mode === "recorded" ? (
-              <div className="playlist-scrubber-row">
-                <span className="playlist-time-label">
-                  {formatClock(snap.currentTime)}
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={Math.max(1, Math.floor(snap.duration || 100))}
-                  value={Math.min(
-                    Math.max(1, Math.floor(snap.duration || 100)),
-                    Math.floor(snap.currentTime),
-                  )}
-                  aria-label="Seek track position"
-                  className="playlist-range"
-                  onChange={(e) => seekChristmasMusic(Number(e.target.value))}
-                />
-                <span className="playlist-time-label">
-                  {snap.duration > 0
-                    ? formatClock(snap.duration)
-                    : snap.track.durationHint}
-                </span>
-              </div>
-            ) : null}
+            <div className="playlist-scrubber-row">
+              <span className="playlist-time-label">
+                {formatClock(snap.currentTime)}
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={Math.max(1, Math.floor(snap.duration || 100))}
+                value={Math.min(
+                  Math.max(1, Math.floor(snap.duration || 100)),
+                  Math.floor(snap.currentTime),
+                )}
+                aria-label="Seek track position"
+                className="playlist-range"
+                onChange={(e) => seekChristmasMusic(Number(e.target.value))}
+              />
+              <span className="playlist-time-label">
+                {snap.duration > 0
+                  ? formatClock(snap.duration)
+                  : snap.track.durationHint}
+              </span>
+            </div>
 
             <div className="playlist-transport-row">
               <button
@@ -213,11 +211,11 @@ export function ChristmasPlaylistSheet({
                 <button
                   type="button"
                   className="playlist-mode-btn"
-                  aria-pressed={snap.mode === "recorded"}
-                  onClick={() => setChristmasAudioMode("recorded")}
+                  aria-pressed={snap.mode === "carillon"}
+                  onClick={() => setChristmasAudioMode("carillon")}
                 >
                   <ListMusic size={13} strokeWidth={2} aria-hidden="true" />
-                  <span>Full Ensemble</span>
+                  <span>Warm Carillon</span>
                 </button>
                 <button
                   type="button"

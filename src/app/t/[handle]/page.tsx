@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ViewTransition } from "react";
 import { HohoExperience } from "@/components/hoho-experience";
 import { getTreeRecord, toPublicTreeData } from "@/lib/server-store";
 import { parseHandle } from "@/lib/tree-config";
@@ -95,10 +96,12 @@ export default async function PublicTreePage({
   const initialPublicTree = toPublicTreeData(record ?? safeHandle);
 
   return (
-    <HohoExperience
-      initialHandle={safeHandle}
-      initialPublicTree={initialPublicTree}
-      mode="visitor"
-    />
+    <ViewTransition enter="route-fade" exit="route-fade" default="none">
+      <HohoExperience
+        initialHandle={safeHandle}
+        initialPublicTree={initialPublicTree}
+        mode="visitor"
+      />
+    </ViewTransition>
   );
 }
