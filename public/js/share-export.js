@@ -1,0 +1,350 @@
+/* Hoho.xo — 4K Story/Post/Square Cards, 6.6s Looping 9:16 Tree->QR Video & 1170x2532 Phone Wallpaper */
+(function () {
+  function wrapLines(ctx, text, maxW) {
+    const out = [];
+    for (const para of String(text || "").split(/\r?\n/)) {
+      const words = para.split(/\s+/).filter(Boolean);
+      if (!words.length) { out.push(""); continue; }
+      let cur = words[0];
+      for (let i = 1; i < words.length; i += 1) {
+        const nxt = cur + " " + words[i];
+        if (ctx.measureText(nxt).width <= maxW) cur = nxt;
+        else { out.push(cur); cur = words[i]; }
+      }
+      out.push(cur);
+    }
+    return out;
+  }
+
+  function drawQrBadge(ctx, mat, cx, topY, boxSize, borderColor) {
+    if (!mat || !mat.grid) return;
+    const n = mat.size;
+    const quiet = 4;
+    const x0 = cx - boxSize / 2;
+    const cell = boxSize / (n + quiet * 2);
+    ctx.save();
+    ctx.fillStyle = "#FAF6EE";
+    ctx.beginPath();
+    ctx.roundRect(x0, topY, boxSize, boxSize, 20);
+    ctx.fill();
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#0B1320";
+    for (let r = 0; r < n; r += 1) {
+      for (let c = 0; c < n; c += 1) {
+        if (!mat.grid[r * n + c]) continue;
+        ctx.fillRect(Math.floor(x0 + (c + quiet) * cell), Math.floor(topY + (r + quiet) * cell), Math.ceil(cell), Math.ceil(cell));
+      }
+    }
+    ctx.restore();
+  }
+
+  async function shareOrDownloadBlob(blob, filename, mime, title, text) {
+    if (navigator.share && navigator.canShare) {
+      try {
+        const file = new File([blob], filename, { type: mime });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title, text });
+          return "shared";
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return "cancelled";
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2500);
+    return "downloaded";
+  }
+
+  async function renderInviteCard(treeUrl, qrMatrix, theme, config, aspect) {
+    const dims = aspect === "square" ? [1080, 1080] : aspect === "portrait" ? [1080, 1350] : [1080, 1920];
+    const [w, h] = dims;
+    const isStory = aspect === "story";
+    const scale = 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = w * scale;
+    canvas.height = h * scale;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = "#06080D";
+    ctx.fillRect(0, 0, w, h);
+    const g = ctx.createRadialGradient(w * 0.5, h * 0.3, 30, w * 0.5, h * 0.3, h * 0.48);
+    g.addColorStop(0, theme.swatch + "30");
+    g.addColorStop(1, "rgba(6,8,13,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = "rgba(255,255,255,0.14)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(48, 48, w - 96, h - 96, 36);
+    ctx.stroke();
+
+    const handle = config.handle || "your_tree";
+    const headerY = isStory ? 210 : 108;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = theme.swatch;
+    ctx.font = '700 24px "JetBrains Mono", monospace';
+    ctx.fillText(`@${handle.toUpperCase()} · ${theme.label.toUpperCase()} TREE`, w / 2, headerY);
+
+    ctx.fillStyle = "#F6F2E9";
+    ctx.font = '700 42px "Figtree", sans-serif';
+    ctx.fillText((config.displayName || `@${handle}`).slice(0, 32), w / 2, headerY + 56);
+
+    const cardTop = headerY + 112;
+    const boxH = isStory ? 210 : 185;
+    ctx.fillStyle = "#121621";
+    ctx.beginPath();
+    ctx.roundRect(108, cardTop, w - 216, boxH, 26);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.14)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#F6F2E9";
+    ctx.font = '400 48px "Instrument Serif", Georgia, serif';
+    const lines = wrapLines(ctx, config.prompt || "Send me an anonymous holiday letter", w - 290).slice(0, 3);
+    const startY = cardTop + boxH / 2 - ((lines.length - 1) * 54) / 2;
+    lines.forEach((l, i) => ctx.fillText(l, w / 2, startY + i * 54));
+
+    const qrSize = isStory ? 440 : aspect === "square" ? 310 : 380;
+    drawQrBadge(ctx, qrMatrix, w / 2, cardTop + boxH + 34, qrSize, theme.swatch);
+
+    const footerY = h - (isStory ? 260 : 120);
+    ctx.fillStyle = theme.swatch;
+    ctx.font = '700 25px "Figtree", sans-serif';
+    ctx.fillText(`SCAN QR OR TAP LINK STICKER · @${handle.toUpperCase()}`, w / 2, footerY);
+    ctx.fillStyle = "#F6F2E9";
+    ctx.font = '600 24px "JetBrains Mono", monospace';
+    ctx.fillText(treeUrl.replace(/^https?:\/\//i, "").slice(0, 46), w / 2, footerY + 46);
+    ctx.fillStyle = "#B2B7C4";
+    ctx.font = '500 20px "Figtree", sans-serif';
+    ctx.fillText("hoho.xo · 3D ASCII Holiday Tree & Secret Letters", w / 2, footerY + 86);
+
+    return canvas.toDataURL("image/png");
+  }
+
+  async function renderLetterStoryCard(msg, treeUrl, qrMatrix, theme, config, replyText) {
+    const w = 1080, h = 1920, scale = 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = w * scale;
+    canvas.height = h * scale;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = "#06080D";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "rgba(255,255,255,0.14)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(44, 44, w - 88, h - 88, 40);
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = theme.swatch;
+    ctx.font = '700 24px "JetBrains Mono", monospace';
+    ctx.fillText("HOHO.XO · SECRET HOLIDAY MAIL", w / 2, 162);
+
+    const reply = String(replyText || "").trim().slice(0, 140);
+    const pX = 96, pY = 260, pW = w - 192, pH = reply ? 740 : 940;
+    ctx.fillStyle = "#FAF5EB";
+    ctx.beginPath();
+    ctx.roundRect(pX, pY, pW, pH, 28);
+    ctx.fill();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#181B24";
+    ctx.font = '600 42px "Caveat", cursive';
+    ctx.fillText(`Dear ${config.displayName || "Friend"},`, pX + 54, pY + 86);
+
+    ctx.font = '400 46px "Instrument Serif", Georgia, serif';
+    ctx.textBaseline = "top";
+    const bodyLines = wrapLines(ctx, msg.body || "", pW - 108);
+    let cy = pY + 152;
+    for (const l of bodyLines) {
+      if (cy > pY + pH - 120) break;
+      ctx.fillText(l, pX + 54, cy);
+      cy += 60;
+    }
+
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#5B5347";
+    ctx.font = '600 34px "Caveat", cursive';
+    ctx.fillText("Warmly, A Secret Holiday Friend", pX + 54, pY + pH - 64);
+
+    if (reply) {
+      const rY = pY + pH + 24;
+      ctx.fillStyle = "#121722";
+      ctx.beginPath();
+      ctx.roundRect(pX, rY, pW, 196, 24);
+      ctx.fill();
+      ctx.strokeStyle = theme.swatch;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = theme.swatch;
+      ctx.font = '700 20px "Figtree", sans-serif';
+      ctx.fillText(`${(config.displayName || "OWNER").toUpperCase()}'S REPLY`, w / 2, rY + 40);
+      ctx.fillStyle = "#F6F2E9";
+      ctx.font = '400 36px "Instrument Serif", Georgia, serif';
+      wrapLines(ctx, reply, pW - 96).slice(0, 3).forEach((l, i) => ctx.fillText(l, w / 2, rY + 90 + i * 42));
+    }
+
+    drawQrBadge(ctx, qrMatrix, 220, 1545, 190, theme.swatch);
+    ctx.textAlign = "left";
+    ctx.fillStyle = theme.swatch;
+    ctx.font = '700 28px "Figtree", sans-serif';
+    ctx.fillText("Send me an anonymous letter", 350, 1600);
+    ctx.fillStyle = "#F6F2E9";
+    ctx.font = '600 25px "JetBrains Mono", monospace';
+    ctx.fillText(treeUrl.replace(/^https?:\/\//i, "").slice(0, 42), 350, 1648);
+
+    return canvas.toDataURL("image/png");
+  }
+
+  async function exportPhoneWallpaper(theme, qrMatrix, config) {
+    const w = 1170, h = 2532;
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#06080D";
+    ctx.fillRect(0, 0, w, h);
+    const glow = ctx.createRadialGradient(w * 0.5, h * 0.58, 40, w * 0.5, h * 0.58, 900);
+    glow.addColorStop(0, theme.swatch + "28");
+    glow.addColorStop(1, "rgba(6,8,13,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+
+    const cloud = window.HohoTreeRenderer.buildCloud(qrMatrix, config.handle || "wallpaper");
+    const cx = w * 0.5, baseY = h * 0.84, treeH = h * 0.52, treeR = w * 0.36;
+    const ramp = theme.glyphRamp || "@#%O*+=:-.";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = '600 20px "JetBrains Mono", monospace';
+
+    for (let i = 0; i < cloud.length; i += 2) {
+      const p = cloud[i];
+      const rx = p.x * Math.cos(0.4) - p.z * Math.sin(0.4);
+      const px = cx + (rx / window.HohoTreeRenderer.TREE_BASE_RADIUS) * treeR;
+      const py = baseY - (p.y / window.HohoTreeRenderer.TREE_HEIGHT) * treeH;
+      ctx.fillStyle = p.kind === "light" ? theme.lights[p.lightIdx % 4] : p.kind === "trunk" ? theme.trunk : p.kind === "garland" ? theme.garland : theme.foliage[p.shade];
+      ctx.globalAlpha = p.kind === "light" ? 0.96 : 0.82;
+      ctx.fillText(p.kind === "light" ? "✦" : ramp[p.glyphIdx % ramp.length] || "*", px, py);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = theme.star;
+    ctx.font = '700 64px "JetBrains Mono", monospace';
+    ctx.fillText("✦", cx, baseY - treeH - 24);
+
+    const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
+    return shareOrDownloadBlob(blob, `hoho-xo-${config.handle || "tree"}-wallpaper-1170x2532.png`, "image/png", "Hoho.xo Phone Wallpaper");
+  }
+
+  async function exportStoryLoopVideo(treeUrl, qrMatrix, theme, config) {
+    if (typeof MediaRecorder === "undefined" || !HTMLCanvasElement.prototype.captureStream) {
+      return { status: "unsupported" };
+    }
+    const candidates = [
+      { mime: "video/mp4;codecs=avc1.42E01E", ext: "mp4" },
+      { mime: "video/mp4", ext: "mp4" },
+      { mime: "video/webm;codecs=vp9", ext: "webm" },
+      { mime: "video/webm", ext: "webm" },
+    ];
+    const picked = candidates.find((c) => MediaRecorder.isTypeSupported(c.mime));
+    if (!picked) return { status: "unsupported" };
+
+    const cardUrl = await renderInviteCard(treeUrl, qrMatrix, theme, config, "story");
+    const cardImg = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = cardUrl;
+    });
+
+    const w = 1080, h = 1920, durationMs = 6600;
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    const cloud = window.HohoTreeRenderer.buildCloud(qrMatrix, config.handle || "video");
+    const ramp = theme.glyphRamp || "@#%O*+=:-.";
+
+    const stream = canvas.captureStream(30);
+    const chunks = [];
+    const rec = new MediaRecorder(stream, { mimeType: picked.mime, videoBitsPerSecond: 10_000_000 });
+    rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+
+    const done = new Promise((resolve) => {
+      rec.onstop = async () => {
+        const blob = new Blob(chunks, { type: picked.mime });
+        const out = await shareOrDownloadBlob(
+          blob,
+          `hoho-xo-${config.handle || "tree"}-story-loop.${picked.ext}`,
+          picked.mime,
+          `Hoho.xo Tree Story (@${config.handle || "tree"})`,
+          treeUrl
+        );
+        resolve({ status: out, ext: picked.ext });
+      };
+      rec.onerror = () => resolve({ status: "failed" });
+    });
+
+    rec.start();
+    const t0 = performance.now();
+    const step = (now) => {
+      const elapsed = now - t0;
+      const t = elapsed / 1000;
+      const grow = Math.min(1, t / 1.65);
+      const qrMorph = t < 3.65 ? 0 : Math.min(1, (t - 3.65) / 1.05);
+      const fadeCard = t < 4.4 ? 0 : t < 4.9 ? (t - 4.4) / 0.5 : t > 6.15 ? Math.max(0, (6.6 - t) / 0.45) : 1;
+
+      if (fadeCard < 1) {
+        ctx.fillStyle = "#06080D";
+        ctx.fillRect(0, 0, w, h);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = theme.swatch;
+        ctx.font = '700 24px "JetBrains Mono", monospace';
+        ctx.fillText(`@${(config.handle || "tree").toUpperCase()} · HOHO.XO`, w / 2, 224);
+
+        const cosA = Math.cos(t * 0.72), sinA = Math.sin(t * 0.72);
+        ctx.font = '600 20px "JetBrains Mono", monospace';
+        for (let i = 0; i < cloud.length; i += 2) {
+          const p = cloud[i];
+          const hn = p.y / window.HohoTreeRenderer.TREE_HEIGHT;
+          if (hn > grow) continue;
+          const rx = p.x * cosA - p.z * sinA;
+          const tx = w * 0.5 + (rx / window.HohoTreeRenderer.TREE_BASE_RADIUS) * 350;
+          const ty = 1320 - hn * 840;
+          const qx = w * 0.5 + p.qrX * 240;
+          const qy = 820 + p.qrZ * 240;
+          const m = Math.max(0, Math.min(1, qrMorph * 1.3 - p.qrR * 0.3));
+          ctx.fillStyle = m > 0.72 ? theme.qrDark : p.kind === "light" ? theme.lights[p.lightIdx % 4] : theme.foliage[p.shade];
+          ctx.fillText(p.kind === "light" ? "✦" : ramp[p.glyphIdx % ramp.length] || "*", tx + (qx - tx) * m, ty + (qy - ty) * m);
+        }
+      }
+      if (fadeCard > 0) {
+        ctx.save();
+        ctx.globalAlpha = fadeCard;
+        ctx.drawImage(cardImg, 0, 0, w, h);
+        ctx.restore();
+      }
+      if (elapsed < durationMs) requestAnimationFrame(step);
+      else if (rec.state === "recording") rec.stop();
+    };
+    requestAnimationFrame(step);
+    return done;
+  }
+
+  window.HohoShare = { renderInviteCard, renderLetterStoryCard, exportPhoneWallpaper, exportStoryLoopVideo, shareOrDownloadBlob };
+})();

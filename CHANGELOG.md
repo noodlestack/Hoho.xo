@@ -2,21 +2,21 @@
 
 All notable changes to **Hoho.xo** are documented in this file following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [0.2.0] — 2026-11-28 · Holiday Letter Choreography, Account Login, 4K/1080p60 Exports & Playlist
+## [1.0.0] — 2026-12-04 · Python 3.12 FastAPI + Jinja2 Rebuild, WebGL2 Tree, Self-Hosted Assets & Google Recovery
 
 ### Added
 
-- **Guided 2-Step Onboarding & Password Login**: Replaced raw hex access keys with a clean 2-step **Create My Tree / Log In** wizard (`OwnerOnboardingCard`), salted `scrypt` password hashing, multi-device HMAC `HttpOnly` sessions, zero-`409` session rehydration (`mode: "session"`), and `POST /api/auth/logout`.
-- **Ornament → Holiday Envelope → Unfolding Letter Animation**: Clicking any ornament animates the glowing decoration gathering into a North Pole airmail envelope stamped with a wax seal, popping open in 3D, and sliding out warm cream stationery letter paper (`Dear <Name>,` + serif/`Caveat` toggle + replay button).
-- **10-Track Browser-Sourced Christmas Playlist**: Added `ChristmasPlaylistSheet` streaming 10 public-domain & CC-BY classic holiday recordings from Wikimedia Commons (`Jingle Bells`, `Carol of the Bells`, `Silent Night`, `We Wish You a Merry Christmas`, `Deck the Halls`, `Dance of the Sugar Plum Fairy`, `O Holy Night`, `Joy to the World`, `Hark! The Herald Angels Sing`, `O Christmas Tree`) with seek bar, shuffle, repeat, volume control, and automatic Celesta Music Box offline fallback.
-- **Ultra-HD (4K) PNG & Full-HD (1080p60) Video Exports**: Upgraded Story/Post/Square cards to 2× supersampled 4K (`2160×3840`, `2160×2700`, `2160×2160`), QR exports to `2400×2832` UHD, and video reels + animated letter reveals to `1080×1920` `60fps` at `16 Mbps` (`.mp4` / `.webm`) with synthesized celesta chimes.
+- **Full Python 3.12 FastAPI + Jinja2 Backend (`app/`)**: Replaced Next.js with a lean, zero-bloat Python FastAPI application deployed natively on Vercel (`pyproject.toml` + `vercel.json`), preserving 100% compatibility with existing Upstash Redis (`hoho:v2:*`) records and `scrypt` password hashes.
+- **WebGL2 Instanced Quads + Glyph Atlas Renderer (`public/js/tree-renderer.js`)**: Custom zero-dependency WebGL2 instanced ASCII conifer renderer with radial-wave QR morph (`/api/qr`) and automatic 2D Canvas fallback.
+- **Self-Hosted SIL OFL Fonts & CC0 Audio (`public/fonts/`, `public/audio/`)**: Bundled `Figtree`, `Instrument Serif`, `JetBrains Mono`, and `Caveat` `.woff2` files plus three `< 25 KB` CC0 WAV UI cues and 10 Public Domain holiday carols (`Warm Carillon` & `Celesta Music Box`) under a strict `default-src 'self'` CSP.
+- **Instagrammable Exports (`public/js/share-export.js`)**: Link-Sticker-safe 4K Story/Post/Square PNGs, 6.6s looping 9:16 Tree→QR morph video, Letter Story cards with optional `140`-char reply, and clean `1170×2532` Phone Wallpaper PNG export.
+- **Optional Google Sign-In Owner Recovery (`app/oauth.py`)**: Stateless PKCE `S256` Google OAuth storing only `HMAC-SHA256(sub)` (never email, name, or photo), owner-cookie-gated linking (`POST /api/trees/{handle}/oauth`), **Disconnect Google**, and **Delete my tree and data** (`DELETE /api/trees/{handle}`).
+- **Server-Side Dynamic OG Images (`app/og_and_qr.py`)**: Pillow-rendered `1200×630` dark editorial OpenGraph PNGs cached with `s-maxage=60, stale-while-revalidate=300`.
 
-### Fixed
+## [0.2.0] — 2026-11-28 · Holiday Letter Choreography, Account Login & 4K Exports
 
-- **Direct `/t/[handle]` QR Redirects & High-Contrast Scannability**: Fixed QR generation so every live plate, standalone QR PNG, and Story badge encodes an absolute `https://.../t/[handle]` URL on a high-contrast warm ivory quiet-zone plate (`ECC-H`) for instant camera scanning.
-- **Next.js 16 Pre-Render 404 Guard (`src/proxy.ts`)**: Nonexistent or invalid `/t/[handle]` routes now return genuine HTTP `404` status codes instead of streaming `200` soft-404s.
-- **QA Polish**: Fixed stale reload prompt (`SplitText` DOM mutation), masked `Wrap Dec 25` previews in `MailDrawer`, bound `Escape` to close Mail, added scroll chevrons to `OrnamentPickerStrip`, upgraded UI typography to `Figtree` (`>= 16px` mobile inputs), and added per-tree OpenGraph/Twitter metadata.
+- Guided 2-step onboarding, scrypt password auth, envelope unfold animation, and 4K/1080p60 exports.
 
 ## [0.1.0] — Initial Release · 3D ASCII Tree, Jewel Ornaments & Privacy Hardening
 
-- Volumetric 3D ASCII Christmas tree canvas (`AsciiTreeCanvas`), 16 vector jewel ornament sprites, 10 color themes, private `HttpOnly` Mail inbox, 6 Story templates, PWA offline fallback, and VAPID Web Push notifications.
+- Volumetric 3D ASCII Christmas tree canvas, 16 ornament sprites, 10 color themes, and private HttpOnly Mail inbox.

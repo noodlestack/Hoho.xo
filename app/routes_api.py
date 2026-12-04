@@ -1,0 +1,586 @@
+from __future__ import annotations
+
+import os
+import secrets
+import time
+from datetime import UTC, datetime
+from typing import Any
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
+
+from app.config import (
+    ORNAMENT_COLORS,
+    ORNAMENT_TYPES,
+    default_tree_config,
+    parse_handle,
+    sanitize_config_patch,
+)
+from app.moderation import classify_message
+from app.og_and_qr import generate_qr_matrix
+from app.security import (
+    assert_same_origin,
+    check_rate_limit,
+    clear_owner_cookie,
+    derive_owner_session_token,
+    generate_owner_token,
+    get_client_ip_hash,
+    get_owner_token_from_request,
+    hash_owner_token,
+    hash_password,
+    is_production_runtime,
+    set_owner_cookie,
+    verify_owner_token,
+    verify_password,
+)
+from app.store import (
+    append_message,
+    create_tree_if_absent,
+    delete_message,
+    delete_tree_and_data,
+    get_max_messages_per_tree,
+    get_tree_meta,
+    is_kv_configured,
+    is_storage_configured_for_runtime,
+    list_messages,
+    mark_all_messages_read,
+    save_tree_meta,
+    to_public_tree_data,
+    update_message,
+)
+
+router = APIRouter()
+
+
+@router.get("/api/health")
+async def api_health() -> JSONResponse:
+    kv = is_kv_configured()
+    durable = kv or not is_production_runtime()
+    return JSONResponse(
+        {
+            "ok": durable,
+            "runtime": "python-fastapi",
+            "storage": "kv" if kv else "file",
+            "durable": durable,
+        },
+        status_code=200 if durable else 503,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/api/qr")
+async def api_qr(url: str = "https://hoho-xo.vercel.app") -> JSONResponse:
+    return JSONResponse(
+        generate_qr_matrix(url),
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
+@router.post("/api/auth/logout")
+async def api_logout(request: Request) -> JSONResponse:
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    clean = parse_handle(body.get("handle"))
+    res = JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
+    if clean:
+        clear_owner_cookie(res, clean)
+    return res
+
+
+@router.post("/api/trees")
+async def api_trees_post(request: Request) -> JSONResponse:
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    if not is_storage_configured_for_runtime():
+        return JSONResponse({"ok": False, "error": "Storage is not configured."}, status_code=503)
+
+    try:
+        body: dict[str, Any] = await request.json()
+    except Exception:
+        return JSONResponse({"ok": False, "error": "Invalid JSON payload."}, status_code=400)
+
+    handle = parse_handle(body.get("handle"))
+    if not handle:
+        return JSONResponse(
+            {"ok": False, "error": "Handles use 3–20 letters, numbers, or underscores."},
+            status_code=400,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    mode = str(body.get("mode") or "")
+    cookie_token = get_owner_token_from_request(request, handle)
+    existing = await get_tree_meta(handle)
+
+    if mode == "session":
+        if not existing or not verify_owner_token(
+            cookie_token,
+            existing.get("ownerTokenHash", ""),
+            handle,
+            existing.get("passwordHash", ""),
+        ):
+            return JSONResponse(
+                {"ok": False, "authenticated": False, "handle": handle},
+                headers={"Cache-Control": "no-store"},
+            )
+        msgs = await list_messages(handle)
+        res = JSONResponse(
+            {
+                "ok": True,
+                "authenticated": True,
+                "handle": handle,
+                "created": False,
+                "hasPassword": bool(existing.get("passwordHash")),
+                "linkedProviders": [b["provider"] for b in existing.get("oauthBindings", [])],
+                "config": existing["config"],
+                "messages": msgs,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+        if cookie_token:
+            set_owner_cookie(res, handle, cookie_token)
+        return res
+
+    # Fast path for authenticated owner updating password or syncing
+    if mode not in ("register", "login") and existing:
+        explicit_key = str(body.get("ownerKey") or "").strip() or None
+        for cand in [c for c in (explicit_key, cookie_token) if c]:
+            if verify_owner_token(
+                cand, existing.get("ownerTokenHash", ""), handle, existing.get("passwordHash", "")
+            ):
+                active_cookie = cand
+                new_pw = str(body.get("newPassword") or "").strip()
+                if len(new_pw) >= 6:
+                    pw_hash = hash_password(new_pw)
+                    existing["passwordHash"] = pw_hash
+                    await save_tree_meta(existing)
+                    active_cookie = derive_owner_session_token(
+                        handle, existing["ownerTokenHash"], pw_hash
+                    )
+                msgs = await list_messages(handle)
+                res = JSONResponse(
+                    {
+                        "ok": True,
+                        "handle": handle,
+                        "created": False,
+                        "hasPassword": bool(existing.get("passwordHash")),
+                        "linkedProviders": [
+                            b["provider"] for b in existing.get("oauthBindings", [])
+                        ],
+                        "config": existing["config"],
+                        "messages": msgs,
+                    },
+                    headers={"Cache-Control": "no-store"},
+                )
+                set_owner_cookie(res, handle, active_cookie)
+                return res
+
+    ip_hash = get_client_ip_hash(request)
+    rl = await check_rate_limit(f"claim:{ip_hash}", 15 if is_production_runtime() else 120, 3600)
+    if not rl["allowed"]:
+        return JSONResponse(
+            {
+                "ok": False,
+                "error": (
+                    "Please try again in a moment."
+                    if rl["unavailable"]
+                    else "Too many login or claim attempts. Try again shortly."
+                ),
+            },
+            status_code=503 if rl["unavailable"] else 429,
+            headers={"Retry-After": str(rl["retry_after"]), "Cache-Control": "no-store"},
+        )
+
+    password = str(body.get("password") or "").strip()
+
+    if mode == "login":
+        if not existing:
+            return JSONResponse(
+                {"ok": False, "error": f"@{handle} was not found. Create your tree first!"},
+                status_code=404,
+                headers={"Cache-Control": "no-store"},
+            )
+        if not password:
+            return JSONResponse(
+                {"ok": False, "error": "Enter your password to log in."},
+                status_code=400,
+                headers={"Cache-Control": "no-store"},
+            )
+        pw_ok = verify_password(password, existing.get("passwordHash"))
+        legacy_ok = not pw_ok and verify_owner_token(
+            password, existing.get("ownerTokenHash", ""), handle, existing.get("passwordHash", "")
+        )
+        if not pw_ok and not legacy_ok:
+            return JSONResponse(
+                {"ok": False, "error": "Incorrect password for this handle."},
+                status_code=401,
+                headers={"Cache-Control": "no-store"},
+            )
+        sess = derive_owner_session_token(
+            handle, existing["ownerTokenHash"], existing.get("passwordHash", "")
+        )
+        msgs = await list_messages(handle)
+        res = JSONResponse(
+            {
+                "ok": True,
+                "handle": handle,
+                "created": False,
+                "hasPassword": bool(existing.get("passwordHash")),
+                "linkedProviders": [b["provider"] for b in existing.get("oauthBindings", [])],
+                "config": existing["config"],
+                "messages": msgs,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+        set_owner_cookie(res, handle, sess)
+        return res
+
+    # Register / claim new handle
+    if existing:
+        return JSONResponse(
+            {
+                "ok": False,
+                "error": f"@{handle} is already taken. Log in if this is your tree, or pick another handle.",
+            },
+            status_code=409,
+            headers={"Cache-Control": "no-store"},
+        )
+    if mode == "register" and len(password) < 6:
+        return JSONResponse(
+            {"ok": False, "error": "Choose a password with at least 6 characters."},
+            status_code=400,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    now_iso = datetime.now(UTC).isoformat()
+    owner_token = generate_owner_token()
+    owner_hash = hash_owner_token(owner_token)
+    pw_hash = hash_password(password) if len(password) >= 6 else None
+    cfg = sanitize_config_patch(body.get("config"), default_tree_config(handle))
+    meta: dict[str, Any] = {
+        "handle": handle,
+        "ownerTokenHash": owner_hash,
+        **({"passwordHash": pw_hash} if pw_hash else {}),
+        "config": cfg,
+        "createdAt": now_iso,
+        "updatedAt": now_iso,
+    }
+    created = await create_tree_if_absent(meta)
+    if not created:
+        return JSONResponse(
+            {"ok": False, "error": f"@{handle} is already taken."},
+            status_code=409,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    cookie_val = derive_owner_session_token(handle, owner_hash, pw_hash) if pw_hash else owner_token
+    res = JSONResponse(
+        {
+            "ok": True,
+            "handle": handle,
+            "created": True,
+            "hasPassword": bool(pw_hash),
+            "linkedProviders": [],
+            **({"ownerKey": owner_token} if not mode else {}),
+            "config": cfg,
+            "messages": [],
+        },
+        status_code=201,
+        headers={"Cache-Control": "no-store"},
+    )
+    set_owner_cookie(res, handle, cookie_val)
+    return res
+
+
+@router.get("/api/trees/{handle}")
+async def api_tree_get(handle: str) -> JSONResponse:
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    meta = await get_tree_meta(clean)
+    msgs = await list_messages(clean) if meta else []
+    return JSONResponse(
+        {"ok": True, **to_public_tree_data(clean, meta, msgs)},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.patch("/api/trees/{handle}")
+async def api_tree_patch(handle: str, request: Request) -> JSONResponse:
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    meta = await get_tree_meta(clean)
+    token = get_owner_token_from_request(request, clean)
+    if not meta or not verify_owner_token(
+        token, meta.get("ownerTokenHash", ""), clean, meta.get("passwordHash", "")
+    ):
+        return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
+    body = await request.json()
+    meta["config"] = sanitize_config_patch(body, meta["config"])
+    await save_tree_meta(meta)
+    return JSONResponse(
+        {"ok": True, "handle": clean, "config": meta["config"]},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.delete("/api/trees/{handle}")
+async def api_tree_delete(handle: str, request: Request) -> JSONResponse:
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    meta = await get_tree_meta(clean)
+    token = get_owner_token_from_request(request, clean)
+    if not meta or not verify_owner_token(
+        token, meta.get("ownerTokenHash", ""), clean, meta.get("passwordHash", "")
+    ):
+        return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
+
+    await delete_tree_and_data(clean)
+    res = JSONResponse(
+        {"ok": True, "deleted": True, "handle": clean},
+        headers={"Cache-Control": "no-store"},
+    )
+    clear_owner_cookie(res, clean)
+    return res
+
+
+@router.get("/api/trees/{handle}/mail")
+async def api_mail_get(handle: str, request: Request) -> JSONResponse:
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    meta = await get_tree_meta(clean)
+    token = get_owner_token_from_request(request, clean)
+    if not meta or not verify_owner_token(
+        token, meta.get("ownerTokenHash", ""), clean, meta.get("passwordHash", "")
+    ):
+        return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
+    msgs = await list_messages(clean)
+    return JSONResponse(
+        {
+            "ok": True,
+            "handle": clean,
+            "config": meta["config"],
+            "messages": msgs,
+            "unreadCount": sum(1 for m in msgs if not m.get("readAt")),
+        },
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.patch("/api/trees/{handle}/mail")
+async def api_mail_patch(handle: str, request: Request) -> JSONResponse:
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    meta = await get_tree_meta(clean)
+    token = get_owner_token_from_request(request, clean)
+    if not meta or not verify_owner_token(
+        token, meta.get("ownerTokenHash", ""), clean, meta.get("passwordHash", "")
+    ):
+        return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
+    updated = await mark_all_messages_read(clean)
+    return JSONResponse({"ok": True, "markedRead": updated}, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/trees/{handle}/messages")
+async def api_messages_post(handle: str, request: Request) -> JSONResponse:
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    if not is_storage_configured_for_runtime():
+        return JSONResponse({"ok": False, "error": "Storage is not configured."}, status_code=503)
+
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    meta = await get_tree_meta(clean)
+    if not meta:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    if meta["config"].get("pauseInbox"):
+        return JSONResponse(
+            {"ok": False, "error": f"@{clean} has paused new letters for now."},
+            status_code=403,
+        )
+
+    body = await request.json()
+    if str(body.get("website") or "").strip():
+        return JSONResponse({"ok": False, "error": "Invalid submission."}, status_code=400)
+
+    ip_hash = get_client_ip_hash(request)
+    rl = await check_rate_limit(
+        f"msg:{ip_hash}:{clean}",
+        8 if is_production_runtime() else 60,
+        600,
+    )
+    if not rl["allowed"]:
+        return JSONResponse(
+            {
+                "ok": False,
+                "error": (
+                    "Please try again in a moment."
+                    if rl["unavailable"]
+                    else f"Easy there — wait {rl['retry_after']}s before hanging another ornament."
+                ),
+            },
+            status_code=503 if rl["unavailable"] else 429,
+            headers={"Retry-After": str(rl["retry_after"]), "Cache-Control": "no-store"},
+        )
+
+    existing_msgs = await list_messages(clean)
+    if len(existing_msgs) >= get_max_messages_per_tree():
+        return JSONResponse(
+            {
+                "ok": False,
+                "error": "This tree is full of ornaments (1,000 hung) — plant your own tree!",
+            },
+            status_code=409,
+        )
+
+    text = str(body.get("body") or "")
+    verdict = classify_message(text, meta["config"].get("mutedWords", ""))
+    if verdict["decision"] == "reject":
+        return JSONResponse({"ok": False, "error": verdict["reason"]}, status_code=400)
+
+    raw_orn = body.get("ornamentType")
+    orn_type = (
+        int(raw_orn) % len(ORNAMENT_TYPES)
+        if isinstance(raw_orn, int)
+        else secrets.randbelow(len(ORNAMENT_TYPES))
+    )
+    raw_col = body.get("colorIdx")
+    color_idx = (
+        int(raw_col) % len(ORNAMENT_COLORS)
+        if isinstance(raw_col, int)
+        else secrets.randbelow(len(ORNAMENT_COLORS))
+    )
+
+    msg = {
+        "id": f"m_{secrets.token_hex(8)}",
+        "seq": len(existing_msgs) + 1,
+        "body": text.strip(),
+        "ornamentType": orn_type,
+        "colorIdx": color_idx,
+        "seed": int(time.time() * 1000) % 1000000,
+        "status": "visible",
+        "readAt": None,
+        "starred": False,
+        "replied": False,
+        "createdAt": datetime.now(UTC).isoformat(),
+    }
+    saved = await append_message(clean, msg)
+    public_ornament = {
+        "id": saved["id"],
+        "seq": saved["seq"],
+        "ornamentType": saved["ornamentType"],
+        "colorIdx": saved["colorIdx"],
+        "seed": saved["seed"],
+        "status": "visible",
+        "readAt": None,
+        "createdAt": saved["createdAt"],
+    }
+    return JSONResponse(
+        {
+            "ok": True,
+            "ornament": public_ornament,
+            "selfHarmNotice": bool(verdict.get("selfHarmNotice")),
+        },
+        status_code=201,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.patch("/api/trees/{handle}/messages/{msg_id}")
+async def api_message_patch(handle: str, msg_id: str, request: Request) -> JSONResponse:
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    meta = await get_tree_meta(clean)
+    token = get_owner_token_from_request(request, clean)
+    if not meta or not verify_owner_token(
+        token, meta.get("ownerTokenHash", ""), clean, meta.get("passwordHash", "")
+    ):
+        return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
+
+    body = await request.json()
+    patch: dict[str, Any] = {}
+    if body.get("markRead") is True:
+        patch["readAt"] = datetime.now(UTC).isoformat()
+    if isinstance(body.get("starred"), bool):
+        patch["starred"] = body["starred"]
+    if body.get("replied") is True:
+        patch["replied"] = True
+    if body.get("reportReason"):
+        patch["status"] = "hidden"
+
+    updated = await update_message(clean, msg_id, patch)
+    if not updated:
+        return JSONResponse({"ok": False, "error": "Message not found."}, status_code=404)
+    return JSONResponse({"ok": True, "message": updated}, headers={"Cache-Control": "no-store"})
+
+
+@router.delete("/api/trees/{handle}/messages/{msg_id}")
+async def api_message_delete(handle: str, msg_id: str, request: Request) -> JSONResponse:
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    meta = await get_tree_meta(clean)
+    token = get_owner_token_from_request(request, clean)
+    if not meta or not verify_owner_token(
+        token, meta.get("ownerTokenHash", ""), clean, meta.get("passwordHash", "")
+    ):
+        return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
+    deleted = await delete_message(clean, msg_id)
+    if not deleted:
+        return JSONResponse({"ok": False, "error": "Message not found."}, status_code=404)
+    return JSONResponse({"ok": True, "deleted": True}, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/trees/{handle}/supporter")
+async def api_supporter_post(handle: str, request: Request) -> JSONResponse:
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    meta = await get_tree_meta(clean)
+    token = get_owner_token_from_request(request, clean)
+    if not meta or not verify_owner_token(
+        token, meta.get("ownerTokenHash", ""), clean, meta.get("passwordHash", "")
+    ):
+        return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
+    body = await request.json()
+    code = str(body.get("code") or "").strip().upper()
+    valid_codes = {
+        c.strip().upper()
+        for c in os.environ.get("HOHO_SUPPORTER_CODES", "HOHO-STAR-2026").split(",")
+        if c.strip()
+    }
+    if not code or code not in valid_codes:
+        return JSONResponse({"ok": False, "error": "Invalid supporter code."}, status_code=400)
+    meta["config"]["supporter"] = True
+    await save_tree_meta(meta)
+    return JSONResponse({"ok": True, "supporter": True}, headers={"Cache-Control": "no-store"})

@@ -1,0 +1,209 @@
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import parse_handle, parse_instagram_handle
+from app.main import app
+from app.moderation import classify_message
+from app.oauth import set_test_oauth_resolver
+from app.security import hash_oauth_subject, hash_password, reset_rate_limits_for_tests, verify_password
+
+
+@pytest.fixture(autouse=True)
+def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    store_file = tmp_path / "hoho-test-store.json"
+    monkeypatch.setenv("HOHO_STORE_FILE", str(store_file))
+    monkeypatch.delenv("UPSTASH_REDIS_REST_URL", raising=False)
+    monkeypatch.delenv("UPSTASH_REDIS_REST_TOKEN", raising=False)
+    monkeypatch.delenv("KV_REST_API_URL", raising=False)
+    monkeypatch.delenv("KV_REST_API_TOKEN", raising=False)
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-google-client-id")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "test-google-client-secret")
+    monkeypatch.setenv("BETTER_AUTH_SECRET", "0123456789abcdef0123456789abcdef")
+    reset_rate_limits_for_tests()
+    set_test_oauth_resolver(None)
+    yield store_file
+    set_test_oauth_resolver(None)
+
+
+def test_parsers_scrypt_and_moderation():
+    assert parse_handle("@Mia_2026") == "mia_2026"
+    assert parse_handle("api") is None
+    assert parse_handle("ab") is None
+    assert parse_instagram_handle("@Noodle.Stack_") == "noodle.stack_"
+    assert parse_instagram_handle("bad handle!!") == "badhandle"
+
+    h = hash_password("HolidaySecret2026")
+    assert h.startswith("scrypt:")
+    assert verify_password("HolidaySecret2026", h) is True
+    assert verify_password("WrongPass", h) is False
+
+    assert classify_message("Happy holidays!")["decision"] == "allow"
+    assert classify_message("Check https://evil.example")["decision"] == "reject"
+    assert classify_message("Email me at test@example.com")["decision"] == "reject"
+    assert classify_message("Contains spoiler word", "spoiler")["decision"] == "reject"
+    crisis = classify_message("Sometimes I hurt myself when alone")
+    assert crisis["decision"] == "allow"
+    assert crisis["selfHarmNotice"] is True
+
+
+def test_full_tree_privacy_mail_and_delete_flow(isolated_env: Path):
+    client = TestClient(app)
+
+    # Health & SEO pages
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json()["runtime"] == "python-fastapi"
+    assert "default-src 'self'" in health.headers["content-security-policy"]
+    assert "wikimedia.org" not in health.headers["content-security-policy"]
+
+    assert client.get("/").status_code == 200
+    assert client.get("/privacy").status_code == 200
+    assert client.get("/terms").status_code == 200
+    assert client.get("/robots.txt").status_code == 200
+    assert client.get("/sitemap.xml").status_code == 200
+    assert client.get("/opengraph-image").headers["content-type"] == "image/png"
+    assert client.get("/t/nonexistent_999").status_code == 404
+
+    # Register tree
+    reg = client.post(
+        "/api/trees",
+        json={
+            "mode": "register",
+            "handle": "winter_tree",
+            "password": "SecretPassword2026",
+            "config": {"displayName": "Mia", "mutedWords": "secretword", "instagramHandle": "mia.xo"},
+        },
+    )
+    assert reg.status_code == 201
+    assert reg.json()["handle"] == "winter_tree"
+
+    # Duplicate register rejected with 409
+    dup = client.post(
+        "/api/trees",
+        json={"mode": "register", "handle": "winter_tree", "password": "AnotherPassword"},
+    )
+    assert dup.status_code == 409
+
+    # Visitor (separate unauthenticated client) sends anonymous note
+    visitor = TestClient(app)
+    assert visitor.get("/t/winter_tree").status_code == 200
+    assert visitor.get("/t/winter_tree/opengraph-image").headers["content-type"] == "image/png"
+
+    send = visitor.post(
+        "/api/trees/winter_tree/messages",
+        json={"body": "You made my year so bright!", "ornamentType": 2},
+    )
+    assert send.status_code == 201
+    msg_id = send.json()["ornament"]["id"]
+
+    # Strict privacy invariant: public API never leaks body, readAt, or mutedWords
+    pub = visitor.get("/api/trees/winter_tree")
+    assert pub.status_code == 200
+    assert "You made my year so bright!" not in pub.text
+    assert "secretword" not in pub.text
+    pub_json = pub.json()
+    assert pub_json["config"]["mutedWords"] == ""
+    assert pub_json["ornaments"][0]["readAt"] is None
+    assert "body" not in pub_json["ornaments"][0]
+
+    # Visitor cannot read owner Mail
+    assert visitor.get("/api/trees/winter_tree/mail").status_code == 401
+
+    # Owner reads Mail, marks read, deletes note, then deletes tree
+    mail = client.get("/api/trees/winter_tree/mail")
+    assert mail.status_code == 200
+    assert mail.json()["messages"][0]["body"] == "You made my year so bright!"
+
+    mark = client.patch(
+        f"/api/trees/winter_tree/messages/{msg_id}",
+        json={"markRead": True, "starred": True},
+    )
+    assert mark.status_code == 200
+    assert mark.json()["message"]["readAt"] is not None
+
+    del_tree = client.delete("/api/trees/winter_tree")
+    assert del_tree.status_code == 200
+    assert visitor.get("/t/winter_tree").status_code == 404
+
+
+def test_google_oauth_binding_hijack_prevention_and_recovery(isolated_env: Path):
+    set_test_oauth_resolver(
+        lambda req: (
+            {"provider": "google", "subHash": hash_oauth_subject("google", req.headers["x-test-sub"])}
+            if req.headers.get("x-test-sub")
+            else None
+        )
+    )
+
+    owner = TestClient(app)
+    reg = owner.post(
+        "/api/trees",
+        json={"mode": "register", "handle": "noel_2026", "password": "OwnerPassword123"},
+    )
+    assert reg.status_code == 201
+
+    # Attacker with Google session but NO owner cookie cannot bind or unlock @noel_2026
+    attacker = TestClient(app)
+    assert (
+        attacker.post("/api/trees/noel_2026/oauth", headers={"x-test-sub": "attacker-sub"}).status_code
+        == 401
+    )
+    assert (
+        attacker.post(
+            "/api/auth/oauth-trees",
+            headers={"x-test-sub": "attacker-sub"},
+            json={"action": "unlock", "handle": "noel_2026"},
+        ).status_code
+        == 401
+    )
+
+    # Legitimate owner binds Google with owner cookie proof
+    raw_sub = "109876543210987654321"
+    bind = owner.post("/api/trees/noel_2026/oauth", headers={"x-test-sub": raw_sub})
+    assert bind.status_code == 200
+    assert bind.json()["linkedProviders"] == ["google"]
+
+    # Raw Google sub & email are NEVER written to disk
+    disk_text = isolated_env.read_text(encoding="utf-8")
+    assert raw_sub not in disk_text
+    assert "@gmail.com" not in disk_text
+
+    # Fresh device discovers and unlocks @noel_2026 via Google
+    fresh = TestClient(app)
+    st = fresh.get("/api/auth/oauth-status", headers={"x-test-sub": raw_sub})
+    assert st.json()["oauthSession"]["linkedHandles"] == ["noel_2026"]
+    unlock = fresh.post(
+        "/api/auth/oauth-trees",
+        headers={"x-test-sub": raw_sub},
+        json={"action": "unlock", "handle": "noel_2026"},
+    )
+    assert unlock.status_code == 200
+    assert fresh.get("/api/trees/noel_2026/mail").status_code == 200
+
+    # Disconnect Google -> unlock fails with 401
+    disc = fresh.request("DELETE", "/api/trees/noel_2026/oauth", json={"provider": "google"})
+    assert disc.status_code == 200
+    assert disc.json()["linkedProviders"] == []
+    assert (
+        fresh.post(
+            "/api/auth/oauth-trees",
+            headers={"x-test-sub": raw_sub},
+            json={"action": "unlock", "handle": "noel_2026"},
+        ).status_code
+        == 401
+    )
+
+
+def test_self_hosted_cc0_audio_and_fonts_exist():
+    for f in ("drop.wav", "open.wav", "qr.wav"):
+        p = Path("public/audio") / f
+        assert p.exists()
+        assert 44 < os.path.getsize(p) < 25 * 1024
+    for f in ("figtree-400.woff2", "instrument-serif-400.woff2", "jetbrains-mono-600.woff2"):
+        assert (Path("public/fonts") / f).exists()

@@ -1,0 +1,434 @@
+{% extends "base.html" %}
+{% block content %}
+<div id="hoho-app" class="hoho-app" data-mode="{{ mode }}">
+  <div class="stage-shell">
+    <header class="stage-header">
+      <a href="/" class="brand-pill" aria-label="Hoho.xo home">
+        <span class="brand-star" aria-hidden="true">✦</span>
+        <span>Hoho.xo</span>
+      </a>
+
+      <div class="view-tabs" role="group" aria-label="Camera view">
+        <button type="button" class="view-tab" data-view="tree" aria-pressed="true">Tree</button>
+        <button type="button" class="view-tab" data-view="top" aria-pressed="false">Top</button>
+        <button type="button" class="view-tab" data-view="qr" aria-pressed="false">QR Code</button>
+      </div>
+
+      <div class="stage-header-right">
+        <button type="button" id="btn-music-toggle" class="pill-btn" aria-label="Play holiday music">
+          <span aria-hidden="true">♪</span>
+          <span id="music-track-label">Jingle Bells</span>
+        </button>
+        <button type="button" id="btn-playlist-open" class="pill-btn is-icon" aria-label="Open Christmas Playlist (10 songs)" title="Holiday Playlist">
+          <span aria-hidden="true">☰</span>
+        </button>
+        {% if mode == "owner" %}
+        <a id="btn-visitor-preview" href="/" class="pill-btn" hidden>Visitor ↗</a>
+        <button type="button" id="btn-mail-open" class="pill-btn" hidden>Mail (0)</button>
+        {% else %}
+        <a href="/" class="pill-btn">Make yours ✦</a>
+        {% endif %}
+      </div>
+    </header>
+
+    <main class="stage-container" id="stage-container">
+      <canvas id="tree-canvas" class="tree-canvas" aria-label="Interactive 3D ASCII Christmas tree and QR code"></canvas>
+    </main>
+
+    <footer class="stage-footer">
+      <div class="zoom-bar" role="group" aria-label="Zoom controls">
+        <button type="button" id="btn-zoom-out" class="zoom-btn" aria-label="Zoom out">−</button>
+        <span id="zoom-pct" class="zoom-pct">100%</span>
+        <button type="button" id="btn-zoom-in" class="zoom-btn" aria-label="Zoom in">+</button>
+        <button type="button" id="btn-zoom-reset" class="zoom-btn" aria-label="Reset camera">↺</button>
+      </div>
+      <button type="button" id="btn-tap-qr" class="pill-btn">Tap tree for QR</button>
+      <div></div>
+    </footer>
+  </div>
+
+  <aside class="panel-column" id="panel-column" data-snap="half">
+    <div class="studio-panel">
+      <div class="mobile-snap-bar">
+        <span class="meta-line" id="mobile-sheet-label">{% if mode == "owner" %}Holiday Tree Studio{% else %}Anonymous Letterbox{% endif %}</span>
+        <div class="snap-pills" role="group" aria-label="Sheet height">
+          <button type="button" class="snap-btn" data-snap-target="peek" aria-pressed="false">Peek</button>
+          <button type="button" class="snap-btn" data-snap-target="half" aria-pressed="true">Half</button>
+          <button type="button" class="snap-btn" data-snap-target="full" aria-pressed="false">Full</button>
+        </div>
+      </div>
+
+      {% if mode == "owner" %}
+      <!-- OWNER ONBOARDING / LOGIN -->
+      <section id="owner-onboarding" class="field-stack">
+        <span class="eyebrow-pill">✦ Holiday Tree &amp; Secret Letters</span>
+        <h1 id="onboarding-heading" class="hero-title">Plant your holiday tree</h1>
+        <p id="onboarding-sub" class="hero-sub">Share one link or QR code. Friends send anonymous letters that hang on your 3D tree and unfold like real mail.</p>
+
+        <div class="seg-tabs" role="tablist" aria-label="Account access">
+          <button type="button" role="tab" id="tab-create" class="seg-tab" aria-selected="true">Create My Tree</button>
+          <button type="button" role="tab" id="tab-login" class="seg-tab" aria-selected="false">Log In</button>
+        </div>
+
+        <div id="auth-error" class="error-box" role="alert" hidden></div>
+
+        <!-- Google OAuth Slot (shown when GOOGLE_CLIENT_ID is configured) -->
+        <div id="google-auth-slot" class="field-stack" hidden></div>
+
+        <form id="form-register" class="field-stack">
+          <div>
+            <label for="reg-name" class="field-label">Your display name</label>
+            <input id="reg-name" type="text" class="text-input" placeholder="e.g. Mia or Mia's Holiday Tree" maxlength="32" />
+          </div>
+          <div>
+            <label for="reg-handle" class="field-label">Choose your @handle</label>
+            <div class="handle-wrap">
+              <span class="handle-prefix" aria-hidden="true">@</span>
+              <input id="reg-handle" type="text" class="text-input is-mono" placeholder="mia_2026" maxlength="20" autocapitalize="none" autocomplete="username" />
+            </div>
+            <p class="meta-line" id="reg-url-preview" style="margin-top:4px;"></p>
+          </div>
+          <div>
+            <label for="reg-password" class="field-label">Create a password (min 6 characters)</label>
+            <input id="reg-password" type="password" class="text-input" placeholder="Keep your letters private" minlength="6" maxlength="128" autocomplete="new-password" />
+          </div>
+          <button type="submit" id="btn-reg-submit" class="primary-btn">Create Tree &amp; Get My QR →</button>
+        </form>
+
+        <form id="form-login" class="field-stack" hidden>
+          <div>
+            <label for="login-handle" class="field-label">Your tree @handle</label>
+            <div class="handle-wrap">
+              <span class="handle-prefix" aria-hidden="true">@</span>
+              <input id="login-handle" type="text" class="text-input is-mono" placeholder="your_handle" maxlength="20" autocapitalize="none" autocomplete="username" />
+            </div>
+          </div>
+          <div>
+            <label for="login-password" class="field-label">Password or access key</label>
+            <input id="login-password" type="password" class="text-input" placeholder="Enter your password" maxlength="128" autocomplete="current-password" />
+          </div>
+          <button type="submit" id="btn-login-submit" class="primary-btn">Log In to My Tree</button>
+        </form>
+
+        <p class="steps-mono">01 CLAIM · 02 SHARE QR · 03 UNFOLD LETTERS</p>
+      </section>
+
+      <!-- OWNER CREATOR STUDIO -->
+      <section id="owner-studio" class="field-stack" hidden>
+        <div class="seg-tabs is-three" role="tablist" aria-label="Creator studio sections">
+          <button type="button" role="tab" class="seg-tab" data-studio-tab="share" aria-selected="true">Share</button>
+          <button type="button" role="tab" class="seg-tab" data-studio-tab="style" aria-selected="false">Style</button>
+          <button type="button" role="tab" class="seg-tab" data-studio-tab="settings" aria-selected="false">Settings</button>
+        </div>
+
+        <!-- SHARE TAB -->
+        <div id="studio-tab-share" class="field-stack">
+          <div class="identity-row">
+            <div class="avatar-ring" id="studio-avatar">M</div>
+            <div style="min-width:0;flex:1;">
+              <p class="bio-name" id="studio-display-name">My Tree</p>
+              <p class="bio-handle">
+                <span id="studio-handle-label">@tree</span>
+                <a id="studio-ig-link" href="#" target="_blank" rel="noopener noreferrer" class="is-mono" style="color:var(--accent);" hidden></a>
+                <span class="status-unit">
+                  <span aria-hidden="true">·</span>
+                  <span id="studio-status-dot" class="status-dot"></span>
+                  <span id="studio-status-text">Accepting letters</span>
+                </span>
+              </p>
+            </div>
+            <button type="button" id="btn-signout-top" class="pill-btn is-icon" aria-label="Sign out" title="Sign out">↪</button>
+          </div>
+
+          <p class="prompt-display" id="studio-prompt-text"></p>
+          <span class="eyebrow-pill" id="studio-countdown">✦ {{ days_to_christmas }} days to Christmas</span>
+
+          <div>
+            <span class="field-label">Your personal letter link &amp; QR destination</span>
+            <div class="share-box">
+              <span class="share-url-text" id="studio-share-url"></span>
+              <button type="button" id="btn-copy-link" class="secondary-btn" style="min-height:32px;padding:0 10px;">Copy</button>
+            </div>
+          </div>
+
+          <button type="button" id="btn-open-export" class="primary-btn">Export 4K Card, 6.6s Video &amp; Wallpaper</button>
+          <div class="btn-row">
+            <button type="button" id="btn-toggle-qr" class="secondary-btn">Show QR</button>
+            <a id="btn-preview-visitor" href="/" class="secondary-btn">Preview Page ↗</a>
+          </div>
+
+          <div class="stats-row">
+            <div><span class="stat-val" id="stat-visible">0</span><span class="stat-lbl">On tree</span></div>
+            <div><span class="stat-val" id="stat-total">0</span><span class="stat-lbl">Letters</span></div>
+            <div><span class="stat-val" id="stat-unread">0</span><span class="stat-lbl">Unread</span></div>
+          </div>
+        </div>
+
+        <!-- STYLE TAB -->
+        <div id="studio-tab-style" class="field-stack" hidden>
+          <div>
+            <span class="field-label">Color theme (10)</span>
+            <div class="theme-grid" id="style-theme-grid">
+              {% for th in themes_list %}
+              <button type="button" class="swatch-btn" data-theme-id="{{ th.id }}" aria-pressed="false">
+                <span class="swatch-dot" style="background:{{ th.swatch }};"></span>
+                <span>{{ th.label }}</span>
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="toggle-grid">
+            <label class="toggle-item"><span>Snowfall</span><input type="checkbox" id="opt-snow" checked /></label>
+            <label class="toggle-item"><span>Garland</span><input type="checkbox" id="opt-garland" checked /></label>
+            <label class="toggle-item"><span>Ornaments</span><input type="checkbox" id="opt-ornaments" checked /></label>
+            <label class="toggle-item"><span>Wrap Dec 25</span><input type="checkbox" id="opt-xmas-lock" /></label>
+          </div>
+        </div>
+
+        <!-- SETTINGS TAB -->
+        <div id="studio-tab-settings" class="field-stack" hidden>
+          <div>
+            <label for="set-display-name" class="field-label">Display name</label>
+            <input id="set-display-name" type="text" class="text-input" maxlength="40" />
+          </div>
+          <div>
+            <label for="set-ig-handle" class="field-label">Instagram @handle (plain link, no login)</label>
+            <div class="handle-wrap">
+              <span class="handle-prefix">@</span>
+              <input id="set-ig-handle" type="text" class="text-input is-mono" maxlength="30" placeholder="your.instagram" />
+            </div>
+          </div>
+          <div>
+            <div class="sheet-top" style="margin-bottom:4px;">
+              <label for="set-prompt" class="field-label" style="margin:0;">Greeting prompt</label>
+              <button type="button" id="btn-random-prompt" class="secondary-btn" style="min-height:28px;padding:0 10px;font-size:0.7rem;">Randomize</button>
+            </div>
+            <textarea id="set-prompt" class="text-area" maxlength="140"></textarea>
+          </div>
+          <div>
+            <label for="set-muted" class="field-label">Muted words (comma-separated)</label>
+            <input id="set-muted" type="text" class="text-input" maxlength="200" placeholder="e.g. spoiler, secret" />
+          </div>
+          <label class="toggle-item"><span>Pause incoming letters</span><input type="checkbox" id="opt-pause" /></label>
+
+          <div class="info-box">
+            <span class="field-label" style="margin:0;">Account Security &amp; Recovery</span>
+            <form id="form-update-pw" class="btn-row" style="grid-template-columns:1fr auto;">
+              <input id="set-new-pw" type="password" class="text-input" minlength="6" maxlength="128" placeholder="New password (min 6)" />
+              <button type="submit" class="secondary-btn">Save</button>
+            </form>
+            <div id="settings-google-slot"></div>
+            <div id="settings-delete-wrap">
+              <button type="button" id="btn-delete-tree-init" class="danger-btn full-w">Delete my tree and data</button>
+              <div id="delete-confirm-box" class="field-stack" hidden>
+                <p class="meta-line" style="color:#ffb3b5;">Permanently delete this tree, all ornaments, letters, and recovery links?</p>
+                <div class="btn-row">
+                  <button type="button" id="btn-delete-cancel" class="secondary-btn">Cancel</button>
+                  <button type="button" id="btn-delete-confirm" class="danger-btn">Confirm delete</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      {% else %}
+      <!-- VISITOR COMPOSER -->
+      <section id="visitor-composer" class="field-stack">
+        <span class="eyebrow-pill">✉ Send an anonymous holiday letter</span>
+        <div class="identity-row">
+          <div class="avatar-ring" id="visitor-avatar">✦</div>
+          <div style="min-width:0;flex:1;">
+            <p class="bio-name" id="visitor-display-name"></p>
+            <p class="bio-handle">
+              <span id="visitor-handle-label"></span>
+              <a id="visitor-ig-link" href="#" target="_blank" rel="noopener noreferrer" class="is-mono" style="color:var(--accent);" hidden></a>
+              <span class="status-unit">
+                <span aria-hidden="true">·</span>
+                <span id="visitor-status-dot" class="status-dot"></span>
+                <span id="visitor-status-text">Open</span>
+              </span>
+            </p>
+          </div>
+        </div>
+        <p class="prompt-display" id="visitor-prompt-text"></p>
+        <p class="meta-line" id="visitor-count-pill"></p>
+
+        <div id="visitor-error" class="error-box" role="alert" hidden></div>
+        <div id="visitor-crisis" class="info-box" role="status" hidden>
+          <p class="meta-line" style="color:var(--text);">If you're going through a heavy moment, free confidential support is available 24/7 (call/text <strong>988</strong> in the US/Canada or <strong>1553</strong> in the Philippines).</p>
+        </div>
+
+        <form id="form-visitor-note" class="field-stack">
+          <input type="text" id="visitor-hp" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;" aria-hidden="true" />
+          <div>
+            <div class="sheet-top" style="margin-bottom:4px;">
+              <label for="visitor-note-input" class="field-label" style="margin:0;">Write your anonymous letter</label>
+              <button type="button" id="btn-visitor-idea" class="secondary-btn" style="min-height:28px;padding:0 10px;font-size:0.7rem;">Idea</button>
+            </div>
+            <textarea id="visitor-note-input" class="text-area" maxlength="500" placeholder="Write a warm wish, memory, or secret note..."></textarea>
+            <p class="meta-line" id="visitor-char-count" style="text-align:right;margin-top:4px;">0/500</p>
+          </div>
+
+          <div>
+            <span class="field-label">Pick an ornament (16 decorations)</span>
+            <div class="ornament-strip" id="visitor-ornament-strip" role="group" aria-label="Ornament style">
+              <button type="button" class="ornament-btn" data-ornament="-1" aria-pressed="true">
+                <span class="ornament-glyph">✦</span><span>Surprise</span>
+              </button>
+              {% for orn in ornament_types %}
+              <button type="button" class="ornament-btn" data-ornament="{{ loop.index0 }}" aria-pressed="false">
+                <span class="ornament-glyph">{{ orn.glyph }}</span><span>{{ orn.name }}</span>
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <button type="submit" id="btn-visitor-send" class="primary-btn" disabled>Send anonymous note</button>
+          <p class="meta-line" style="text-align:center;">100% anonymous · No sign-in · Sealed for this tree</p>
+        </form>
+
+        <div id="visitor-sent-card" class="info-box" hidden>
+          <p class="bio-name" id="visitor-sent-title">Ornament hung on tree!</p>
+          <p class="meta-line">Your note is sealed and glowing on the 3D tree.</p>
+          <div class="btn-row">
+            <button type="button" id="btn-send-another" class="secondary-btn">Send another</button>
+            <a href="/" class="primary-btn" style="min-height:40px;">Plant your own ✦</a>
+          </div>
+        </div>
+      </section>
+      {% endif %}
+
+      <footer class="panel-footer">
+        <span>made by <strong>noodlestack</strong> · Hoho.xo</span>
+        <div class="footer-links">
+          {% if mode == "owner" %}
+          <button type="button" id="btn-support-open">Support</button>
+          <span aria-hidden="true">·</span>
+          {% endif %}
+          <a href="/privacy">Privacy</a>
+          <span aria-hidden="true">·</span>
+          <a href="/terms">Terms</a>
+        </div>
+      </footer>
+    </div>
+  </aside>
+</div>
+
+<!-- MAIL DRAWER MODAL -->
+<div id="modal-mail" class="modal-backdrop" hidden>
+  <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="mail-modal-title">
+    <div class="sheet-top">
+      <h2 id="mail-modal-title" class="sheet-title">Mail (0)</h2>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" id="btn-mark-all-read" class="secondary-btn" style="min-height:34px;">Mark all read</button>
+        <button type="button" class="close-btn" data-close-modal="modal-mail" aria-label="Close Mail">✕</button>
+      </div>
+    </div>
+    <div id="mail-list" class="mail-list"></div>
+  </div>
+</div>
+
+<!-- LETTER UNFOLD MODAL -->
+<div id="modal-letter" class="modal-backdrop" hidden>
+  <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="letter-modal-title">
+    <div class="sheet-top">
+      <h2 id="letter-modal-title" class="sheet-title">Holiday Letter</h2>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" id="btn-letter-font" class="secondary-btn" style="min-height:34px;">Handwriting</button>
+        <button type="button" class="close-btn" data-close-modal="modal-letter" aria-label="Close Letter">✕</button>
+      </div>
+    </div>
+    <article class="letter-paper">
+      <p class="letter-salutation" id="letter-salutation">Dear Friend,</p>
+      <p class="letter-body" id="letter-body"></p>
+      <p class="letter-signoff">Warmly, A Secret Holiday Friend</p>
+    </article>
+    <div>
+      <label for="story-reply-input" class="field-label">Optional Story reply (max 140 chars)</label>
+      <input id="story-reply-input" type="text" class="text-input" maxlength="140" placeholder="Add a short reply for your Story card..." />
+    </div>
+    <div id="letter-preview-wrap" hidden>
+      <img id="letter-preview-img" class="preview-img" alt="1080 by 1920 Story share card preview" />
+    </div>
+    <p id="letter-feedback" class="meta-line" role="status"></p>
+    <div class="btn-row">
+      <button type="button" id="btn-letter-story" class="primary-btn">Share 4K Story Card</button>
+      <button type="button" id="btn-letter-delete" class="danger-btn">Delete Note</button>
+    </div>
+  </div>
+</div>
+
+<!-- SHARE / 4K / 6.6s VIDEO / WALLPAPER MODAL -->
+<div id="modal-export" class="modal-backdrop" hidden>
+  <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+    <div class="sheet-top">
+      <h2 id="export-modal-title" class="sheet-title">Share &amp; Export</h2>
+      <button type="button" class="close-btn" data-close-modal="modal-export" aria-label="Close Share modal">✕</button>
+    </div>
+    <div class="seg-tabs is-three" role="group" aria-label="Export aspect">
+      <button type="button" class="seg-tab" data-export-aspect="story" aria-selected="true">9:16 Story</button>
+      <button type="button" class="seg-tab" data-export-aspect="portrait" aria-selected="false">4:5 Post</button>
+      <button type="button" class="seg-tab" data-export-aspect="square" aria-selected="false">1:1 Square</button>
+    </div>
+    <img id="export-preview-img" class="preview-img" alt="Story invite card preview" />
+    <p id="export-status" class="meta-line" role="status">High-contrast QR redirects directly to your tree with space for an Instagram Link Sticker.</p>
+    <div class="btn-row">
+      <button type="button" id="btn-export-png" class="primary-btn">Export 4K PNG</button>
+      <button type="button" id="btn-export-video" class="secondary-btn">6.6s Tree→QR Video</button>
+    </div>
+    <button type="button" id="btn-export-wallpaper" class="secondary-btn full-w">Phone Wallpaper PNG (1170×2532)</button>
+  </div>
+</div>
+
+<!-- 10-TRACK PLAYLIST MODAL -->
+<div id="modal-playlist" class="modal-backdrop" hidden>
+  <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="playlist-modal-title">
+    <div class="sheet-top">
+      <h2 id="playlist-modal-title" class="sheet-title">Christmas Playlist (10 Classics)</h2>
+      <button type="button" class="close-btn" data-close-modal="modal-playlist" aria-label="Close Playlist">✕</button>
+    </div>
+    <div class="info-box">
+      <p class="bio-name" id="pl-now-title">Jingle Bells</p>
+      <p class="meta-line" id="pl-now-artist">James Lord Pierpont (1857) · Public Domain</p>
+      <div class="btn-row" style="grid-template-columns:repeat(3,1fr);">
+        <button type="button" id="btn-pl-prev" class="secondary-btn">⏮ Prev</button>
+        <button type="button" id="btn-pl-play" class="primary-btn" style="min-height:40px;">Play</button>
+        <button type="button" id="btn-pl-next" class="secondary-btn">Next ⏭</button>
+      </div>
+      <div class="seg-tabs" role="group" aria-label="Audio engine">
+        <button type="button" class="seg-tab" data-audio-mode="carillon" aria-selected="true">Warm Carillon</button>
+        <button type="button" class="seg-tab" data-audio-mode="musicbox" aria-selected="false">Music Box</button>
+      </div>
+    </div>
+    <div id="pl-track-list" class="mail-list"></div>
+  </div>
+</div>
+
+<!-- SUPPORT MODAL -->
+<div id="modal-support" class="modal-backdrop" hidden>
+  <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="support-modal-title">
+    <div class="sheet-top">
+      <h2 id="support-modal-title" class="sheet-title">Support Hoho.xo</h2>
+      <button type="button" class="close-btn" data-close-modal="modal-support" aria-label="Close Support">✕</button>
+    </div>
+    <p class="meta-line">Hoho.xo is 100% free — reading messages is never gated behind payment. Voluntary tips help cover hosting and unlock an optional Golden Star topper halo.</p>
+    <div id="support-links-list" class="field-stack">
+      {% for link in support_links %}
+      <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer" class="secondary-btn full-w">{{ link.label }} — {{ link.description }} ↗</a>
+      {% endfor %}
+    </div>
+    <form id="form-supporter-code" class="btn-row" style="grid-template-columns:1fr auto;">
+      <input id="supporter-code-input" type="text" class="text-input is-mono" placeholder="Supporter code (optional)" />
+      <button type="submit" class="secondary-btn">Unlock Halo</button>
+    </form>
+  </div>
+</div>
+
+<div id="toast-banner" class="toast-banner" role="status" aria-live="polite" hidden></div>
+
+<script id="hoho-bootstrap" type="application/json">{{ bootstrap_json | safe }}</script>
+<script src="/js/audio-engine.js" defer></script>
+<script src="/js/tree-renderer.js" defer></script>
+<script src="/js/share-export.js" defer></script>
+<script src="/js/app.js" defer></script>
+{% endblock %}
