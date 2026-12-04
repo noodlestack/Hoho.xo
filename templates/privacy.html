@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="legal-page">
+  <span class="legal-badge">DRAFT, pending legal review</span>
+  <h1 class="legal-title">Hoho.xo Privacy Notice</h1>
+  <section class="legal-section">
+    <h2>What anonymity means here</h2>
+    <p>
+      Notes submitted to a tree are anonymous to the tree owner. We do not collect sign-ins from
+      visitors or provide sender-identity hints, sender analytics, or reveal features. Notes and
+      transport requests pass through this Python FastAPI service and its underlying hosting and
+      database providers (Vercel and Upstash Redis).
+    </p>
+    <h2>Optional Google Sign-In for tree owners</h2>
+    <p>
+      Visitors never sign in. Tree owners may authenticate with a handle + scrypt-hashed password,
+      or optionally link Google Sign-In for cross-device tree recovery. When Google Sign-In is used,
+      Hoho.xo stores <strong>only an irreversible HMAC-SHA256 digest of your opaque Google subject ID
+      (<code>sub</code>) and the link timestamp</strong>. Your Google email address, full name, and
+      profile photo are discarded immediately during sign-in and are never stored or displayed publicly.
+    </p>
+    <h2>Rate limiting and IP hashes</h2>
+    <p>
+      Incoming requests are rate-limited using a salted HMAC-SHA256 hash of the client IP address.
+      Raw client IP addresses are never stored or logged by application code.
+    </p>
+    <h2>Data storage, disconnecting Google, and full deletion</h2>
+    <p>
+      Public tree responses omit message bodies, read timestamps, and muted word lists. From Creator
+      Studio → Settings, authenticated owners can click <strong>Disconnect Google</strong> at any time
+      or click <strong>Delete my tree and data</strong> to permanently erase their tree, letters, and
+      recovery bindings.
+    </p>
+    <h2>Self-hosted assets &amp; intended audience</h2>
+    <p>
+      All typography and UI audio cues are 100% self-hosted (<code>default-src 'self'</code>).
+      Hoho.xo is intended for users aged 13 and older.
+    </p>
+  </section>
+  <footer class="legal-footer">
+    <a href="/">Back to Hoho.xo</a> · <a href="/terms">Terms</a>
+  </footer>
+</main>
+{% endblock %}

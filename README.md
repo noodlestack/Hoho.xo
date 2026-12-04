@@ -2,164 +2,113 @@
 
 ![Hoho.xo Banner](docs/assets/banner.png)
 
-# 🎄 Hoho.xo
+# Hoho.xo
 
-### Plant your 3D holiday tree. Share one QR or bio link. Unfold secret letters on Christmas.
+### Plant your 3D ASCII holiday tree. Share one QR or bio link. Unfold secret letters on Christmas.
 
-_Crafted by [noodlestack](https://github.com/noodlestack)_
+_Crafted by [noodlestack](https://github.com/noodlestack) · Powered by **Python 3.12 · FastAPI · Jinja2 · WebGL2**_
 
 [![Live App](https://img.shields.io/badge/Live_App-hoho--xo.vercel.app-F5C451?style=for-the-badge&logo=vercel&logoColor=0B0D12)](https://hoho-xo.vercel.app)
-[![Next.js 16](https://img.shields.io/badge/Next.js-16.4-0B0D12?style=for-the-badge&logo=nextdotjs&logoColor=F5F1E8)](https://nextjs.org/)
-[![React 19](https://img.shields.io/badge/React-19.3-121620?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
-[![TypeScript 6](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tests Passing](https://img.shields.io/badge/Tests-81_Unit_%C2%B7_13_E2E-2A6D50?style=for-the-badge&logo=playwright&logoColor=7EF0B4)](#verification-suite)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-B83238?style=for-the-badge)](LICENSE)
 
 <br />
 
-[**Launch Live Studio →**](https://hoho-xo.vercel.app) · [**Architecture**](#how-it-works) · [**Visual Showcase**](#visual-showcase) · [**Self-Hosting & Vercel**](#deployment) · [**Security & Privacy**](SECURITY.md)
+[**Make your tree in 10 seconds →**](https://hoho-xo.vercel.app) · [**Architecture**](#how-it-works) · [**Visual Showcase**](#visual-showcase) · [**Self-Hosting & Vercel**](#deployment) · [**Security & Privacy**](SECURITY.md)
 
 </div>
 
 ---
 
-## ✨ Why Hoho.xo?
+## Why Hoho.xo?
 
-**Hoho.xo** reimagines anonymous holiday Q&As and digital greeting cards as a tactile, interactive **3D ASCII Christmas Tree & North Pole Post** experience:
-
-1. **Guided 2-Step Setup & Password Login** — Claim your `@handle` with a display name and password in seconds (no email required, multi-device `HttpOnly` sessions, zero confusing secret keys).
-2. **Instant-Scan High-Contrast QR Morph** — Press `Q` or tap the starry sky to morph your spinning 3D tree into an `ECC-H` warm-ivory QR card that redirects friends straight to your personal `/t/[handle]` letterbox.
-3. **Ornament → Mail Envelope → Stationery Letter Choreography** — Visitors pick from **16 vector jewel decorations** and write an anonymous note with **zero sign-in**. When you tap an ornament on your tree, it gathers into a wax-sealed airmail envelope, flips open in 3D, and slides out warm cream stationery (`Dear <Name>,`).
-4. **10-Song Classic Christmas Playlist** — Stream full ensemble holiday recordings (`Jingle Bells`, `Carol of the Bells`, `Silent Night`, `O Holy Night`, `Sugar Plum Fairy`, and more) with shuffle, repeat, and automatic **Celesta Music Box** offline fallback.
-5. **Studio-Grade 4K Image & 1080p60 Video Exports** — Export **2160×3840 (4K UHD)** Story/Post cards across 6 editorial templates or record **Full-HD 1080×1920 60fps (`16 Mbps`)** `.mp4` / `.webm` videos—including the full animated envelope-to-letter reveal.
+1. **WebGL2 Instanced ASCII Tree & Instant QR Morph** — Zero-dependency WebGL2 instanced glyph-atlas renderer (`public/js/tree-renderer.js`, `3.1×` faster than `fillText` under mobile CPU throttling) with automatic 2D fallback. Press `Q` or tap the sky to radial-wave morph your spinning 3D conifer into a high-contrast scannable QR card (`/t/[handle]`).
+2. **True Visitor Anonymity (Zero Sign-In)** — Visitors pick from **16 ornament decorations** and hang an anonymous note without creating an account. Public `/t/[handle]` and `GET /api/trees/[handle]` responses strictly omit message text, read timestamps, and muted words.
+3. **Owner Auth + Optional Google Recovery** — Claim your `@handle` with a salted `scrypt` password (`HttpOnly` cookie), or optionally link **Google Sign-In** (PKCE `S256`) for cross-device recovery. Google recovery stores **only** an irreversible `HMAC-SHA256` digest of Google's opaque `sub` — never your email, name, or photo — with one-click **Disconnect Google** and **Delete my tree and data**.
+4. **100% Self-Hosted CC0 Audio & 10 Holiday Classics** — Three bundled `< 25 KB` CC0 WAV UI cues (`public/audio/{drop,open,qr}.wav`) plus 10 Public Domain carols synthesized live via Web Audio (`Warm Carillon` & `Celesta Music Box`) under a strict `default-src 'self'` CSP.
+5. **Instagrammable 4K Cards, 6.6s Story Loop Video & Lock-Screen Wallpaper** — Export **4K Story/Post/Square PNGs** (Link-Sticker safe), record a **6.6s looping 9:16 Tree→QR morph video** (`.mp4`/`.webm`), or save a clean **1170×2532 Phone Wallpaper PNG** via Web Share API or direct download.
 
 ---
 
-## 🖼️ Visual Showcase
+## Visual Showcase
 
-| Guided Onboarding & 3D Tree (`1440×900`)  | High-Contrast QR Redirect Plate (`1440×900`) |
-| :---------------------------------------: | :------------------------------------------: |
-| ![Creator Studio](docs/assets/studio.png) |     ![Scannable QR](docs/assets/qr.png)      |
+![Hoho.xo Live Demo](docs/assets/demo.gif)
 
-| Unfolded Holiday Stationery Letter (`1440×900`) | 4K Story & 1080p60 Video Studio (`1440×900`)  |
-| :---------------------------------------------: | :-------------------------------------------: |
-|   ![Stationery Letter](docs/assets/mail.png)    | ![Share Studio](docs/assets/story-invite.png) |
+| Creator Studio (`1440×900`) | Scannable QR Morph (`1440×900`) |
+| :---: | :---: |
+| ![Creator Studio](docs/assets/studio.png) | ![Scannable QR](docs/assets/qr.png) |
 
-<div align="center">
-
-|                           Mobile Visitor Letterbox (`390×844`)                            |                            Mobile Sealed Celebration (`390×844`)                             |
-| :---------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------: |
-| <img src="docs/assets/visitor-composer.png" width="260" alt="Mobile Visitor Letterbox" /> | <img src="docs/assets/visitor-success.png" width="260" alt="Mobile Post-Send Celebration" /> |
-
-</div>
+| Holiday Stationery Letter (`1440×900`) | Mobile Visitor Letterbox (`390×844`) |
+| :---: | :---: |
+| ![Stationery Letter](docs/assets/mail.png) | <img src="docs/assets/visitor-composer.png" width="260" alt="Mobile Visitor Letterbox" /> |
 
 ---
 
-## 🧭 How It Works
+## How It Works
 
 ```mermaid
 flowchart LR
-  subgraph Sender["Visitor (/t/handle · Zero Sign-In)"]
-    Scan["Scan QR / Tap Bio Link"] --> Write["Write Anonymous Letter + Pick Ornament"]
-    Write --> Hang["Envelope Seals & Hangs on 3D Tree"]
+  subgraph Visitor["Visitor (/t/handle · Zero Sign-In)"]
+    Scan["Scan QR / Tap Bio Link"] --> Write["Write Anonymous Note + Pick Ornament"]
+    Write --> Hang["POST /api/trees/handle/messages"]
   end
 
-  subgraph Engine["Next.js 16 + Privacy Boundary"]
-    Proxy["src/proxy.ts (404 Guard)"] --> SSR["Public SSR (Zero Body/Read Leak)"]
-    Hang -->|"POST /messages + Rate Limit"| Store[("Upstash Redis KV / File Store")]
+  subgraph FastAPI["Python 3.12 FastAPI + Jinja2 (Vercel)"]
+    Hang --> Mod["Local Moderation + Salted IP Rate Limit"]
+    Mod --> KV[("Upstash Redis KV (hoho:v2:*) / JSON Store")]
+    SSR["Jinja2 SSR + Pillow Dynamic 1200x630 OG"] --> Visitor
   end
 
-  subgraph Owner["Tree Owner (/ · @handle + Password)"]
-    Store -->|"HttpOnly Session"| Tree["Tap Glowing Ornament"]
-    Tree --> Morph["Ornament → Envelope → Stationery Letter"]
-    Morph --> Export["Export 4K PNG or 1080p60 MP4/WebM"]
+  subgraph Owner["Tree Owner (/ · Scrypt Password + Optional Google PKCE)"]
+    KV -->|"HttpOnly Cookie"| Tree["Tap Glowing Ornament on WebGL2 Tree"]
+    Tree --> Letter["Unfold Cream Stationery Letter"]
+    Letter --> Export["4K PNG · 6.6s 9:16 Video · Wallpaper PNG"]
   end
 ```
 
 ---
 
-## 🎹 Keyboard & Gesture Shortcuts
+## Quick Start (Python 3.12 + `uv`)
 
-| Shortcut / Gesture          | Action                                                       |
-| :-------------------------- | :----------------------------------------------------------- |
-| `Q`                         | Morph between 3D ASCII Tree and high-contrast QR Code        |
-| `T`                         | Toggle top-down canopy camera                                |
-| `M`                         | Open / close private Mail letterbox _(authenticated Owner)_  |
-| `N`                         | Focus anonymous letter composer _(Visitor)_                  |
-| `Esc`                       | Close active Mail drawer, Letter modal, or Shortcuts popover |
-| `ArrowLeft` / `ArrowRight`  | Orbit 3D tree horizontally                                   |
-| `Ctrl+Enter` / `Cmd+Enter`  | Seal & send anonymous holiday letter                         |
-| `Drag` / `Scroll` / `Pinch` | Orbit 360°, wheel-zoom, or 2-finger pinch-zoom               |
+Requires **Python 3.12+** and [`uv`](https://docs.astral.sh/uv/):
 
----
-
-## 🛠️ Tech Stack
-
-| Layer                  | Stack                                                                                                        |
-| :--------------------- | :----------------------------------------------------------------------------------------------------------- |
-| **Framework**          | Next.js `16.4` (`App Router`, `src/proxy.ts`, `standalone`), React `19.3`, TypeScript `6.0`                  |
-| **Typography & UI**    | `Figtree` + `Instrument Serif` + `Caveat` + `JetBrains Mono`, Tailwind CSS `v4`, `vaul`, `sonner`            |
-| **3D Canvas & Motion** | Custom z-buffered HTML5 2D ASCII renderer (`src/components/tree/`), `gsap` `v3`, CSS 3D envelope flip        |
-| **Audio Engine**       | 10 CORS-verified Wikimedia Commons classics + polyphonic WebAudio Celesta synthesizer (`src/lib/sound.ts`)   |
-| **Auth & Storage**     | Node `crypto.scryptSync` + HMAC `HttpOnly` cookies, `@upstash/redis` (`hoho:v2:*`), Atomic JSON fallback     |
-| **Media Exports**      | 2× Supersampled 4K Canvas PNGs + 60fps `16 Mbps` `MediaRecorder` (`video/mp4` / `video/webm`)                |
-| **Quality Gates**      | Vitest `5` (81 unit/route tests), Playwright + `@axe-core/playwright` (13 E2E/a11y/visual specs), ESLint `9` |
-
----
-
-## 🚀 Quick Start
-
-Requires **Node.js 22+** and **pnpm 10+**:
-
-```powershell
-pnpm install --frozen-lockfile
-pnpm dev
+```bash
+uv sync --python 3.12
+uv run uvicorn app.main:app --reload --port 3000
 ```
 
-Open `http://localhost:3000` to create your tree (`@handle` + password), test your visitor page at `http://localhost:3000/t/<handle>`, and unfold letters inside **Mail**.
+Open `http://localhost:3000` to plant your tree, visit `http://localhost:3000/t/<handle>` as an anonymous friend, and open **Mail** to unfold letters.
 
 ### Verification Suite
 
-```powershell
-pnpm typecheck  # Strict TypeScript 6 check
-pnpm lint       # ESLint 9 + jsx-a11y rules
-pnpm test       # 81 Vitest unit & API security tests
-pnpm build      # Next.js 16 production standalone build
-pnpm test:e2e   # 13 Playwright E2E, Axe WCAG AA & visual regression tests
-```
-
----
-
-## ☁️ Deployment
-
-### Vercel + Upstash Redis (Recommended)
-
-> [!IMPORTANT]
-> Production deployments on Vercel require **Upstash Redis / Vercel KV** (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`). Without durable KV on Vercel, writes fail closed with `503` so notes are never silently lost on cold starts.
-
-1. Import this repository into [Vercel](https://vercel.com/new).
-2. Configure environment variables (see [`.env.example`](.env.example)):
-   - `NEXT_PUBLIC_SITE_URL=https://your-domain.vercel.app`
-   - `HOHO_IP_SALT=<64-char-hex-secret>`
-   - `HOHO_TRUSTED_PROXY=vercel`
-   - `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN`
-3. Deploy — verify `/api/health` returns `{ "ok": true, "storage": "kv", "durable": true }`.
-
-### Docker Standalone
-
 ```bash
-pnpm build
-docker build -t hoho-xo .
-docker run --rm -p 3000:3000 -e NEXT_PUBLIC_SITE_URL=https://your-domain.com -v hoho_data:/app/.data hoho-xo
+uv run ruff check app tests   # Strict Python 3.12 lint
+uv run pytest -v              # Security, privacy boundary, OAuth & API integration tests
 ```
 
 ---
 
-## 📚 Documentation & License
+## Deployment (Vercel Python Runtime + Upstash Redis)
 
-- [**PRODUCT.md**](PRODUCT.md) — Product positioning, safety principles & WCAG 2.2 AA commitments
-- [**SECURITY.md**](SECURITY.md) — Strict visitor anonymity guarantees, Scrypt/HttpOnly auth & vulnerability reporting
-- [**CONTRIBUTING.md**](CONTRIBUTING.md) — Local workflow, modularity rules & test gates
-- [**CHANGELOG.md**](CHANGELOG.md) — Release history
+Hoho.xo deploys natively on **Vercel's Python 3.12 runtime** via `pyproject.toml` (`[tool.vercel] entrypoint = "app.main:app"`) and `vercel.json`.
 
-Released under the [**MIT License**](LICENSE). Made with winter warmth by [**noodlestack**](https://github.com/noodlestack).
+Configure environment variables in Vercel (see [`.env.example`](.env.example)):
+
+| Variable | Required | Purpose |
+| :--- | :---: | :--- |
+| `NEXT_PUBLIC_SITE_URL` | Yes | Canonical origin (e.g. `https://hoho-xo.vercel.app`) |
+| `HOHO_IP_SALT` | Yes | Secret salt for HMAC-SHA256 IP rate-limit hashes & session signing |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Yes (Prod) | Durable serverless Redis KV (`hoho:v2:*`) |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `BETTER_AUTH_SECRET` | Optional | Enables optional Google Sign-In owner recovery (`/api/auth/callback/google`) |
+| `BETTER_AUTH_URL` | Optional (Prod) | Canonical OAuth callback origin (`https://hoho-xo.vercel.app`) |
+
+Verify deployment health at `/api/health` → `{ "ok": true, "runtime": "python-fastapi", "storage": "kv", "durable": true }`.
+
+---
+
+## Documentation & License
+
+- [**PRODUCT.md**](PRODUCT.md) · [**SECURITY.md**](SECURITY.md) · [**THIRD_PARTY.md**](THIRD_PARTY.md) · [**CHANGELOG.md**](CHANGELOG.md) · [**docs/setup-log.md**](docs/setup-log.md)
+
+Released under the [**MIT License**](LICENSE). Made by [**noodlestack**](https://github.com/noodlestack).

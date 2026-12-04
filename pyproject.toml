@@ -1,0 +1,37 @@
+[project]
+name = "hoho-xo"
+version = "1.0.0"
+description = "Hoho.xo — 3D ASCII Christmas Tree & Anonymous Holiday Letters powered by Python FastAPI + Jinja2 on Vercel."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.12",
+    "uvicorn[standard]>=0.34.0",
+    "jinja2>=3.1.6",
+    "httpx>=0.28.1",
+    "pydantic>=2.11.0",
+    "qrcode>=8.0",
+    "pillow>=11.1.0",
+    "python-multipart>=0.0.20",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.5",
+    "ruff>=0.11.0",
+]
+
+[tool.vercel]
+entrypoint = "app.main:app"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
