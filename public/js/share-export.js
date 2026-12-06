@@ -61,13 +61,22 @@
     return "downloaded";
   }
 
-  async function renderInviteCard(treeUrl, qrMatrix, theme, config, aspect) {
+  async function renderInviteCard(treeUrl, qrMatrix, theme, config, aspect, opts) {
+    const o = opts || {};
     const isPortrait = aspect === "portrait" || aspect === "post";
     const isSquare = aspect === "square";
-    const isStory = !isPortrait && !isSquare;
-    const dims = isSquare ? [1080, 1080] : isPortrait ? [1080, 1350] : [1080, 1920];
+    const isLandscape = aspect === "landscape";
+    const isStory = !isPortrait && !isSquare && !isLandscape;
+    const dims = isLandscape
+      ? [1920, 1080]
+      : isSquare
+        ? [1080, 1080]
+        : isPortrait
+          ? [1080, 1350]
+          : [1080, 1920];
     const [w, h] = dims;
-    const scale = 2;
+    const scale = o.resolution === "4k" ? 2 : 1;
+    const includeQr = o.includeQr !== false;
     const canvas = document.createElement("canvas");
     canvas.width = w * scale;
     canvas.height = h * scale;
@@ -76,7 +85,7 @@
 
     ctx.fillStyle = "#06080D";
     ctx.fillRect(0, 0, w, h);
-    const g = ctx.createRadialGradient(w * 0.5, h * 0.3, 30, w * 0.5, h * 0.3, h * 0.48);
+    const g = ctx.createRadialGradient(w * 0.5, h * 0.3, 30, w * 0.5, h * 0.3, Math.max(w, h) * 0.48);
     g.addColorStop(0, theme.swatch + "30");
     g.addColorStop(1, "rgba(6,8,13,0)");
     ctx.fillStyle = g;
@@ -89,6 +98,29 @@
     ctx.stroke();
 
     const handle = config.handle || "your_tree";
+    if (isLandscape) {
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = theme.swatch;
+      ctx.font = '700 26px "JetBrains Mono", monospace';
+      ctx.fillText(`@${handle.toUpperCase()} · CHRISTMAS 2026 · ${theme.label.toUpperCase()} TREE`, 110, 170);
+      ctx.fillStyle = "#F6F2E9";
+      ctx.font = '400 72px "Instrument Serif", Georgia, serif';
+      ctx.fillText((config.displayName || `@${handle}`).slice(0, 28), 110, 260);
+      ctx.font = '400 42px "Instrument Serif", Georgia, serif';
+      ctx.fillStyle = "#D6DCE8";
+      const lines = wrapLines(ctx, config.prompt || "Send me an anonymous holiday letter", 980).slice(0, 3);
+      lines.forEach((l, i) => ctx.fillText(l, 110, 380 + i * 58));
+      ctx.fillStyle = "#F6F2E9";
+      ctx.font = '600 26px "JetBrains Mono", monospace';
+      ctx.fillText(treeUrl.replace(/^https?:\/\//i, "").slice(0, 48), 110, 880);
+      ctx.fillStyle = "#9EA6B8";
+      ctx.font = '500 22px "Figtree", sans-serif';
+      ctx.fillText("hoho.xo · 3D ASCII Holiday Tree & Secret Letters", 110, 930);
+      if (includeQr) drawQrBadge(ctx, qrMatrix, 1520, 320, 440, theme.swatch);
+      return canvas.toDataURL("image/png");
+    }
+
     const headerY = isStory ? 210 : 108;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -116,8 +148,8 @@
     const startY = cardTop + boxH / 2 - ((lines.length - 1) * 54) / 2;
     lines.forEach((l, i) => ctx.fillText(l, w / 2, startY + i * 54));
 
-    const qrSize = isStory ? 440 : aspect === "square" ? 310 : 380;
-    drawQrBadge(ctx, qrMatrix, w / 2, cardTop + boxH + 34, qrSize, theme.swatch);
+    const qrSize = isStory ? 440 : isSquare ? 310 : 380;
+    if (includeQr) drawQrBadge(ctx, qrMatrix, w / 2, cardTop + boxH + 34, qrSize, theme.swatch);
 
     const footerY = h - (isStory ? 260 : 120);
     ctx.fillStyle = theme.swatch;
@@ -130,6 +162,22 @@
     ctx.font = '500 20px "Figtree", sans-serif';
     ctx.fillText("hoho.xo · 3D ASCII Holiday Tree & Secret Letters", w / 2, footerY + 86);
 
+    return canvas.toDataURL("image/png");
+  }
+
+  function renderStandaloneQrPng(qrMatrix, handle, borderColor) {
+    const size = 960;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#07080D";
+    ctx.fillRect(0, 0, size, size);
+    drawQrBadge(ctx, qrMatrix, size / 2, 90, 700, borderColor || "#E8BE5A");
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#F6F2E9";
+    ctx.font = '600 28px "JetBrains Mono", monospace';
+    ctx.fillText(`@${(handle || "hoho").toLowerCase()} · hoho-xo.vercel.app`, size / 2, 860);
     return canvas.toDataURL("image/png");
   }
 
@@ -392,7 +440,10 @@
     if (format === "wallpaper") {
       return renderPhoneWallpaperDataUrl(o.treeCanvas, o.theme, o.config || {});
     }
-    return renderInviteCard(o.shareUrl || "", o.qrMatrix, o.theme, o.config || {}, format || "story");
+    return renderInviteCard(o.shareUrl || "", o.qrMatrix, o.theme, o.config || {}, format || "story", {
+      resolution: o.resolution || "hd",
+      includeQr: o.includeQr !== false,
+    });
   }
 
   async function renderLetterStoryPng(msg, config, theme, qrMatrix, shareUrl) {
@@ -429,6 +480,7 @@
     shareOrDownloadBlob,
     renderInvitePng,
     renderLetterStoryPng,
+    renderStandaloneQrPng,
     downloadDataUrl,
     recordTreeLoopVideo,
   };

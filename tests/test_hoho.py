@@ -336,3 +336,84 @@ def test_christmas_day_server_seal_and_sse_route(isolated_env, monkeypatch):
     assert "https://www.googletagmanager.com" in home.headers["content-security-policy"]
     assert "DRAFT" not in client.get("/privacy").text
     assert "DRAFT" not in client.get("/terms").text
+
+
+def test_stationery_invite_privacy_robots_and_og_qr(isolated_env):
+    import io
+
+    from PIL import Image
+
+    owner = TestClient(app)
+    reg = owner.post(
+        "/api/trees",
+        json={
+            "mode": "register",
+            "handle": "winter_invite",
+            "password": "InvitePassword123",
+            "config": {"displayName": "Winter Invite Tree"},
+        },
+    )
+    assert reg.status_code == 201
+
+    # Default privacyMode is private -> visitor page MUST include noindex
+    visitor = TestClient(app)
+    priv_html = visitor.get("/t/winter_invite").text
+    assert 'name="robots" content="noindex, nofollow"' in priv_html
+
+    # Switch to invite-only & rotate 6-character code
+    rot = owner.post("/api/trees/winter_invite/invite/rotate")
+    assert rot.status_code == 200
+    code = rot.json()["inviteCode"]
+    assert len(code) == 6
+
+    # Public tree API MUST NOT leak inviteCode, only requiresInviteCode=True
+    pub = visitor.get("/api/trees/winter_invite").json()
+    assert "inviteCode" not in pub["config"]
+    assert pub["config"]["requiresInviteCode"] is True
+
+    # Missing or wrong invite code -> 403
+    assert (
+        visitor.post(
+            "/api/trees/winter_invite/messages",
+            json={"body": "Sneaking in without code"},
+        ).status_code
+        == 403
+    )
+    assert (
+        visitor.post(
+            "/api/trees/winter_invite/messages",
+            json={"body": "Wrong code", "inviteCode": "000000"},
+        ).status_code
+        == 403
+    )
+
+    # Valid invite code + stationery theme + wax seal + optional sender name -> 201
+    ok = visitor.post(
+        "/api/trees/winter_invite/messages",
+        json={
+            "body": "Warm cocoa under the midnight pines!",
+            "inviteCode": code,
+            "stationeryTheme": "pine",
+            "waxSeal": "snow",
+            "senderName": "Snow Owl",
+        },
+    )
+    assert ok.status_code == 201
+    mail = owner.get("/api/trees/winter_invite/mail").json()["messages"]
+    assert len(mail) == 1
+    assert mail[0]["stationeryTheme"] == "pine"
+    assert mail[0]["waxSeal"] == "snow"
+    assert mail[0]["senderName"] == "Snow Owl"
+
+    # Switch to public -> robots becomes index, follow
+    pub_patch = owner.patch("/api/trees/winter_invite", json={"config": {"privacyMode": "public"}})
+    assert pub_patch.status_code == 200
+    assert 'name="robots" content="index, follow"' in visitor.get("/t/winter_invite").text
+
+    # Upgraded server-side OG image returns crisp 1200x630 PNG with QR plate
+    og = visitor.get("/t/winter_invite/opengraph-image")
+    assert og.status_code == 200
+    assert og.headers["content-type"] == "image/png"
+    img = Image.open(io.BytesIO(og.content))
+    assert img.size == (1200, 630)
+

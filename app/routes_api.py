@@ -16,6 +16,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from app.config import (
     ORNAMENT_COLORS,
     ORNAMENT_TYPES,
+    STATIONERY_THEME_IDS,
+    WAX_SEAL_IDS,
     default_tree_config,
     parse_handle,
     parse_spotify_url,
@@ -621,11 +623,33 @@ async def api_messages_post(handle: str, request: Request) -> JSONResponse:
             status_code=409,
         )
 
+    if meta["config"].get("privacyMode") == "invite" and meta["config"].get("inviteCode"):
+        supplied_code = str(body.get("inviteCode") or "").strip().upper()
+        if supplied_code != str(meta["config"]["inviteCode"]).upper():
+            return JSONResponse(
+                {"ok": False, "error": "This invite-only tree requires the owner's invite code."},
+                status_code=403,
+                headers={"Cache-Control": "no-store"},
+            )
+
     raw_text = str(body.get("body") or "")
     verdict = classify_message(raw_text, meta["config"].get("mutedWords", ""))
     if verdict["decision"] == "reject":
         return JSONResponse({"ok": False, "error": verdict["reason"]}, status_code=400)
     sanitized_text = str(verdict.get("sanitized") or raw_text).strip()
+
+    stationery_theme = str(body.get("stationeryTheme") or "cotton").strip().lower()
+    if stationery_theme not in STATIONERY_THEME_IDS:
+        stationery_theme = "cotton"
+    wax_seal = str(body.get("waxSeal") or "star").strip().lower()
+    if wax_seal not in WAX_SEAL_IDS:
+        wax_seal = "star"
+    raw_sender = str(body.get("senderName") or "").strip()[:32]
+    sender_name = ""
+    if raw_sender:
+        s_check = classify_message(raw_sender, meta["config"].get("mutedWords", ""))
+        if s_check["decision"] != "reject":
+            sender_name = str(s_check.get("sanitized") or raw_sender).strip()[:32]
 
     one_time = bool(body.get("oneTimeReveal", False))
     expires_at: str | None = None
@@ -661,6 +685,9 @@ async def api_messages_post(handle: str, request: Request) -> JSONResponse:
         "id": f"m_{secrets.token_hex(8)}",
         "seq": len(existing_msgs) + 1,
         "body": sanitized_text,
+        "senderName": sender_name,
+        "stationeryTheme": stationery_theme,
+        "waxSeal": wax_seal,
         "ornamentType": orn_type,
         "colorIdx": color_idx,
         "seed": int(time.time() * 1000) % 1000000,
@@ -773,6 +800,31 @@ async def api_tree_report(handle: str, request: Request) -> JSONResponse:
     return JSONResponse(
         {"ok": True, "recorded": True, "duplicate": False},
         status_code=201,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.post("/api/trees/{handle}/invite/rotate")
+async def api_invite_rotate(handle: str, request: Request) -> JSONResponse:
+    """Owner-authenticated invite code generator/revoker for invite-only trees."""
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    meta = await get_tree_meta(clean)
+    token = get_owner_token_from_request(request, clean)
+    if not meta or not verify_owner_token(
+        token, meta.get("ownerTokenHash", ""), clean, meta.get("passwordHash", "")
+    ):
+        return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
+    new_code = secrets.token_hex(3).upper()
+    meta["config"]["privacyMode"] = "invite"
+    meta["config"]["inviteCode"] = new_code
+    await save_tree_meta(meta)
+    return JSONResponse(
+        {"ok": True, "privacyMode": "invite", "inviteCode": new_code},
         headers={"Cache-Control": "no-store"},
     )
 

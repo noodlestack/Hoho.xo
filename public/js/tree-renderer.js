@@ -256,6 +256,8 @@
       this.viewMode = "front";
       this.shaderMode = "ascii"; // "ascii" | "bayer" | "phosphor" | "nebula" | "dim"
       this.showSnow = true;
+      this.snowDensity = 1.0;
+      this.paused = false;
       this.showGarland = true;
       this.showOrnaments = true;
       this.ornaments = [];
@@ -478,6 +480,38 @@
         e.preventDefault();
         this.setZoom(this.zoom + (e.deltaY > 0 ? -0.1 : 0.1));
       }, { passive: false });
+
+      // Two-finger mobile pinch-to-zoom
+      let pinchStartDist = 0;
+      let pinchStartZoom = 1;
+      this.canvas.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 2) {
+          pinchStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          pinchStartZoom = this.zoom;
+        }
+      }, { passive: true });
+      this.canvas.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 2 && pinchStartDist > 10) {
+          e.preventDefault();
+          const d = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          this.setZoom(pinchStartZoom * (d / pinchStartDist));
+        }
+      }, { passive: false });
+    }
+
+    setPaused(flag) {
+      this.paused = Boolean(flag);
+    }
+
+    setSnowDensity(val) {
+      const n = Number(val);
+      this.snowDensity = Number.isFinite(n) ? Math.max(0, Math.min(2, n)) : 1.0;
     }
 
     triggerExplode() {
@@ -997,7 +1031,7 @@
         if (this.dropAnim.progress >= 1) this.dropAnim = null;
       }
 
-      if (!this.dragging && !this.reducedMotion && this.morph < 0.85) {
+      if (!this.dragging && !this.reducedMotion && !this.paused && this.morph < 0.85) {
         this.rotY += dt * (this.shaderMode === "nebula" ? 0.52 : 0.26);
       }
 
@@ -1023,18 +1057,20 @@
       ctx.scale(dpr, dpr);
       this._drawWorld(ctx, w, h, t, theme, cam);
 
-      // Snowfall (behind the lush solid conifer core)
-      if (this.showSnow && this.morph < 0.9) {
+      // Snowfall (scaled by user Snow Density Slider)
+      if (this.showSnow && this.snowDensity > 0.01 && this.morph < 0.9) {
         ctx.fillStyle = this.shaderMode === "phosphor" ? "#86efac" : theme.snowColor || "#f2ede4";
-        for (let i = 0; i < this.snow.length; i += 1) {
+        const activeSnow = Math.min(this.snow.length, Math.round(this.snow.length * Math.min(1, this.snowDensity)));
+        const speedMul = this.snowDensity > 1 ? 1 + (this.snowDensity - 1) * 0.65 : 1;
+        for (let i = 0; i < activeSnow; i += 1) {
           const f = this.snow[i];
-          if (!this.reducedMotion) {
-            f.y = (f.y + f.vy * dt) % 1;
+          if (!this.reducedMotion && !this.paused) {
+            f.y = (f.y + f.vy * speedMul * dt) % 1;
             f.x = (f.x + f.vx * dt + Math.sin(t * 0.7 + i) * 0.0005 + 1) % 1;
           }
           ctx.globalAlpha = f.alpha * (1 - this.morph * 0.8);
           ctx.beginPath();
-          ctx.arc(f.x * w, f.y * h, f.r, 0, Math.PI * 2);
+          ctx.arc(f.x * w, f.y * h, f.r * (this.snowDensity > 1.2 ? 1.15 : 1), 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.globalAlpha = 1;

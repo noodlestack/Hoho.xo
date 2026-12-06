@@ -409,6 +409,8 @@ def to_public_tree_data(
     if not meta:
         cfg = default_tree_config(handle)
         cfg["mutedWords"] = ""
+        cfg.pop("inviteCode", None)
+        cfg["requiresInviteCode"] = False
         return {
             "handle": handle,
             "claimed": False,
@@ -433,6 +435,9 @@ def to_public_tree_data(
     ]
     safe_cfg = dict(meta.get("config") or default_tree_config(handle))
     safe_cfg["mutedWords"] = ""
+    requires_invite = bool(safe_cfg.get("privacyMode") == "invite" and safe_cfg.get("inviteCode"))
+    safe_cfg.pop("inviteCode", None)
+    safe_cfg["requiresInviteCode"] = requires_invite
     return {
         "handle": handle,
         "claimed": bool(meta.get("ownerTokenHash")),

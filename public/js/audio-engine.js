@@ -32,9 +32,10 @@
 
   const CUE_URLS = { drop: "/audio/drop.wav", open: "/audio/open.wav", qr: "/audio/qr.wav" };
   const cueCache = new Map();
-  let ctx = null, musicBus = null, sfxBus = null, reverbSend = null;
+  let ctx = null, masterGain = null, musicBus = null, sfxBus = null, reverbSend = null;
   let fireNode = null, fireGain = null, fireTimer = null, fireOn = false;
   let playing = false, trackIdx = 0, mode = "carillon", timer = null, noteIdx = 0, nextTime = 0;
+  let volume = 0.85, muted = false;
   let pulseEnergy = 0;
   const listeners = new Set();
 
@@ -57,14 +58,14 @@
     if (!AC) return null;
     if (!ctx) {
       ctx = new AC();
-      const master = ctx.createGain();
-      master.gain.value = 0.9;
-      master.connect(ctx.destination);
+      masterGain = ctx.createGain();
+      masterGain.gain.value = muted ? 0 : volume;
+      masterGain.connect(ctx.destination);
 
       const lp = ctx.createBiquadFilter();
       lp.type = "lowpass";
       lp.frequency.value = 4600;
-      lp.connect(master);
+      lp.connect(masterGain);
 
       const conv = ctx.createConvolver();
       conv.buffer = buildHallImpulse(ctx);
@@ -88,8 +89,15 @@
   }
 
   function emit() {
-    const snap = { playing, trackIdx, track: TRACKS[trackIdx], mode, fireOn };
+    const snap = { playing, trackIdx, track: TRACKS[trackIdx], mode, fireOn, volume, muted };
     listeners.forEach((fn) => fn(snap));
+  }
+
+  function applyGainRamp() {
+    if (!ctx || !masterGain) return;
+    const now = ctx.currentTime;
+    masterGain.gain.cancelScheduledValues(now);
+    masterGain.gain.setTargetAtTime(muted ? 0 : volume, now, 0.08);
   }
 
   function voice(c, dest, freq, t, dur, gain, warm) {
@@ -274,13 +282,25 @@
 
   window.HohoAudio = {
     TRACKS,
-    subscribe(fn) { listeners.add(fn); fn({ playing, trackIdx, track: TRACKS[trackIdx], mode, fireOn }); },
+    subscribe(fn) { listeners.add(fn); fn({ playing, trackIdx, track: TRACKS[trackIdx], mode, fireOn, volume, muted }); },
     toggle() { if (playing) stop(); else playTrack(trackIdx); },
     toggleFireplace() { if (fireOn) stopFireplace(); else startFireplace(); },
     playTrack,
     next() { playTrack(trackIdx + 1); },
     prev() { playTrack(trackIdx - 1); },
     setMode(m) { mode = m === "musicbox" ? "musicbox" : "carillon"; emit(); },
+    setVolume(v) {
+      const n = Number(v);
+      volume = Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.85;
+      if (volume > 0 && muted) muted = false;
+      applyGainRamp();
+      emit();
+    },
+    toggleMute() {
+      muted = !muted;
+      applyGainRamp();
+      emit();
+    },
     playCue,
     pauseForExport() {
       const wasPlaying = playing;

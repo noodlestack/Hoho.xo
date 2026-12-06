@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 120" fill="none">
+  <rect width="420" height="120" rx="24" fill="#07080D"/>
+  <rect x="3" y="3" width="414" height="114" rx="21" stroke="#E8BE5A" stroke-opacity="0.28" stroke-width="2"/>
+  <g transform="translate(22,18) scale(0.66)">
+    <path d="M64 10L68 22L80 26L68 30L64 42L60 30L48 26L60 22Z" fill="#E8BE5A"/>
+    <path d="M64 36L86 64H42L64 36Z" fill="#2A6D50"/>
+    <path d="M64 54L94 84H34L64 54Z" fill="#3B916A"/>
+    <path d="M64 72L100 104H28L64 72Z" fill="#2A6D50"/>
+    <rect x="56" y="104" width="16" height="14" rx="2" fill="#8C5F43"/>
+    <circle cx="56" cy="64" r="4" fill="#E8BE5A"/>
+    <circle cx="75" cy="76" r="4" fill="#C53B41"/>
+    <circle cx="50" cy="90" r="4" fill="#FAF5EB"/>
+  </g>
+  <text x="122" y="66" fill="#F6F2E9" font-family="Georgia, 'Times New Roman', serif" font-size="44" font-weight="700" letter-spacing="0.5">Hoho.xo</text>
+  <text x="124" y="92" fill="#B2B7C4" font-family="ui-monospace, Consolas, monospace" font-size="13" letter-spacing="1.4">3D ASCII HOLIDAY TREE &amp; SECRET LETTERS</text>
+</svg>

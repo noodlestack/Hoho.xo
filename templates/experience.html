@@ -69,6 +69,7 @@
     <div class="stage-container" id="stage-container">
       <canvas id="tree-canvas" class="tree-canvas"></canvas>
       <div id="stage-toast" class="toast-banner" role="status" aria-live="polite" hidden></div>
+      <button type="button" id="btn-restore-ui" class="pill-btn restore-ui-btn" hidden>Show controls (Esc)</button>
 
       <!-- Keyboard & Screen-Reader Accessible Ornament List (mirrors canvas ornaments — BUG-06) -->
       <nav id="accessible-ornaments" class="sr-ornaments-nav" aria-label="Tree ornaments and sample letters"></nav>
@@ -167,7 +168,10 @@
           <div class="countdown-pill" id="countdown-pill">✦ Countdown to Christmas</div>
 
           <div class="link-box">
-            <span class="link-label">Your personal letter link &amp; QR destination</span>
+            <div class="link-head-row">
+              <span class="link-label">Your personal letter link &amp; QR</span>
+              <span id="privacy-pill" class="privacy-badge">Private link</span>
+            </div>
             <div class="link-row">
               <code id="owner-share-url" class="link-url"></code>
               <button type="button" id="btn-copy-link" class="btn btn-sm">Copy</button>
@@ -175,8 +179,17 @@
           </div>
 
           <button type="button" id="btn-open-share" class="btn btn-primary btn-full">
-            Export 4K Card, 6.6s Video &amp; Wallpaper
+            Export Share Card, Video &amp; Wallpaper
           </button>
+
+          <div class="social-share-row" aria-label="Share your tree">
+            <button type="button" id="btn-native-share" class="mini-pill">Share</button>
+            <button type="button" id="btn-download-qr-only" class="mini-pill">QR PNG</button>
+            <a id="share-x-link" href="#" target="_blank" rel="noopener noreferrer" class="mini-pill share-a">X</a>
+            <a id="share-wa-link" href="#" target="_blank" rel="noopener noreferrer" class="mini-pill share-a">WhatsApp</a>
+            <a id="share-fb-link" href="#" target="_blank" rel="noopener noreferrer" class="mini-pill share-a">Facebook</a>
+            <a id="share-mail-link" href="#" class="mini-pill share-a">Email</a>
+          </div>
 
           <div class="btn-row">
             <button type="button" id="btn-toggle-qr" class="btn btn-ghost">Show QR</button>
@@ -234,6 +247,21 @@
               <span>Muted Words (comma-separated)</span>
               <input type="text" id="set-muted" maxlength="240" placeholder="word1, word2" />
             </label>
+            <label class="field">
+              <span>Tree visibility &amp; link privacy</span>
+              <select id="set-privacy-mode" class="select-input">
+                <option value="private">Private link — only people with the link (noindex)</option>
+                <option value="invite">Invite-only — requires your 6-character code</option>
+                <option value="public">Public — indexable &amp; open holiday link</option>
+              </select>
+            </label>
+            <div id="invite-code-box" class="link-box" hidden>
+              <span class="link-label">Active invite code (share only with invited guests)</span>
+              <div class="link-row">
+                <code id="set-invite-code-val" class="link-url">—</code>
+                <button type="button" id="btn-rotate-invite" class="btn btn-sm">Rotate code</button>
+              </div>
+            </div>
             <label class="toggle-row">
               <span><strong>Christmas Day Seal</strong> (lock letters until Dec 25)</span>
               <input type="checkbox" id="set-christmas-lock" />
@@ -299,8 +327,29 @@
             <textarea id="visitor-body" rows="3" maxlength="320" placeholder="Leave a warm confession, wish, or Paskong chika..." required></textarea>
             <div class="field-meta">
               <span id="visitor-char-count">0 / 320</span>
-              <span>Anonymous to tree owner · No sign-in</span>
+              <span>Anonymous to tree owner · Draft autosaves</span>
             </div>
+          </label>
+
+          {% if public_tree.config.requiresInviteCode %}
+          <label class="field">
+            <span>Invite code (required for this private tree)</span>
+            <input type="text" id="visitor-invite-code" maxlength="12" placeholder="Enter 6-character code" required />
+          </label>
+          {% endif %}
+
+          <label class="field">
+            <span>Sign-off nickname (optional — leave blank to stay anonymous)</span>
+            <input type="text" id="visitor-sender" maxlength="32" placeholder="e.g. A Secret Holiday Friend" />
+          </label>
+
+          <p class="section-label">Stationery paper &amp; wax seal</p>
+          <div class="stationery-row" id="stationery-grid" role="group" aria-label="Stationery theme"></div>
+          <div class="seal-row" id="wax-seal-grid" role="group" aria-label="Wax seal mark"></div>
+
+          <label class="toggle-row">
+            <span>One-time letter (burns after owner reveals it once)</span>
+            <input type="checkbox" id="visitor-onetime" />
           </label>
 
           <p class="section-label">Pick a hand-crafted ornament</p>
@@ -436,11 +485,12 @@
       </div>
       <p class="letter-salutation" id="letter-salutation">Dear Friend,</p>
       <p class="letter-body" id="letter-body"></p>
-      <p class="letter-signoff">— Warmly, A Secret Holiday Friend</p>
+      <p class="letter-signoff" id="letter-signoff">— Warmly, A Secret Holiday Friend</p>
     </article>
 
     <div class="btn-row" id="letter-actions" hidden>
       <button type="button" id="btn-letter-story" class="btn btn-primary">Download 9:16 Story PNG</button>
+      <button type="button" id="btn-letter-print" class="btn btn-ghost">Print / PDF</button>
       <button type="button" id="btn-letter-delete" class="btn btn-danger">Delete</button>
     </div>
   </div>
@@ -454,14 +504,26 @@
       <button type="button" class="icon-btn" data-close-modal="share-modal" aria-label="Close">✕</button>
     </div>
     <div class="seg-tabs">
-      <button type="button" class="seg-tab" data-export-fmt="story" aria-selected="true">9:16 Story</button>
+      <button type="button" class="seg-tab" data-export-fmt="story" aria-selected="true">9:16 Reels</button>
       <button type="button" class="seg-tab" data-export-fmt="post" aria-selected="false">4:5 Post</button>
       <button type="button" class="seg-tab" data-export-fmt="square" aria-selected="false">1:1 Square</button>
+      <button type="button" class="seg-tab" data-export-fmt="landscape" aria-selected="false">16:9 YouTube</button>
       <button type="button" class="seg-tab" data-export-fmt="wallpaper" aria-selected="false">Wallpaper</button>
     </div>
+    <div class="export-opts-row">
+      <div class="seg-tabs" role="group" aria-label="Export resolution">
+        <button type="button" class="seg-tab" data-export-res="hd" aria-selected="true">1080p HD</button>
+        <button type="button" class="seg-tab" data-export-res="4k" aria-selected="false">4K Ultra</button>
+      </div>
+      <label class="toggle-row">
+        <span>QR badge</span>
+        <input type="checkbox" id="opt-export-qr" checked />
+      </label>
+    </div>
+    <p class="mono-sub" id="export-meta-label">1080 × 1920 PNG · Scannable ECC-M QR</p>
     <div id="share-preview-slot" class="preview-slot"></div>
     <div class="btn-row">
-      <button type="button" id="btn-download-png" class="btn btn-primary">Download HD PNG</button>
+      <button type="button" id="btn-download-png" class="btn btn-primary">Download PNG</button>
       <button type="button" id="btn-download-video" class="btn btn-ghost">Export 6.6s Loop Video</button>
     </div>
   </div>
@@ -510,11 +572,16 @@
         <button type="button" class="seg-tab" data-audio-mode="carillon" aria-selected="true">Warm Carillon</button>
         <button type="button" class="seg-tab" data-audio-mode="musicbox" aria-selected="false">Music Box</button>
       </div>
+      <div class="volume-row">
+        <button type="button" id="btn-audio-mute" class="btn btn-sm btn-ghost" aria-pressed="false">Mute</button>
+        <input type="range" id="input-audio-volume" min="0" max="1" step="0.05" value="0.85" aria-label="Music volume" />
+      </div>
       <label class="toggle-row">
         <span>Fireplace crackle (ambient hearth)</span>
         <input type="checkbox" id="opt-fireplace" />
       </label>
       <div id="playlist-tracks" class="track-list"></div>
+      <p class="field-hint">Built-in carols are traditional 16th–19th century public-domain melodies synthesized locally in your browser. Optional Spotify tracks play via Spotify's official embed.</p>
     </div>
   </div>
 </div>
@@ -563,7 +630,16 @@
       <button type="button" id="btn-more-reset" class="btn btn-ghost">Reset camera</button>
       <button type="button" id="btn-more-explode" class="btn btn-ghost">Explode tree</button>
     </div>
-    <button type="button" id="btn-more-fireworks" class="btn btn-ghost btn-full">Launch fireworks</button>
+    <div class="btn-row">
+      <button type="button" id="btn-more-fireworks" class="btn btn-ghost">Fireworks</button>
+      <button type="button" id="btn-more-pause" class="btn btn-ghost" aria-pressed="false">Pause motion</button>
+    </div>
+    <button type="button" id="btn-more-snapshot" class="btn btn-ghost btn-full">Clean snapshot mode (hide UI)</button>
+
+    <label class="field">
+      <span>Snowfall density (<span id="snow-density-label">100%</span>)</span>
+      <input type="range" id="input-snow-density" min="0" max="2" step="0.1" value="1" />
+    </label>
 
     <p class="section-label">Renderer quality</p>
     <div class="seg-tabs" role="group" aria-label="Renderer quality">

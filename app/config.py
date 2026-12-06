@@ -218,6 +218,25 @@ ORNAMENT_COLORS: list[str] = [
 TREE_TOPPERS = ("star", "angel", "bow", "snowflake", "crown")
 TREE_SHAPES = ("classic", "spire", "wide", "layered")
 TREE_SCENERIES = ("aurora", "cabin", "city", "forest", "village", "lake", "hearth", "dusk")
+PRIVACY_MODES = ("private", "invite", "public")
+
+STATIONERY_THEMES: list[dict[str, str]] = [
+    {"id": "cotton", "label": "Warm Cotton", "bg": "#FAF5EB", "ink": "#181B24", "top": "#C53B41", "bottom": "#2A6D50"},
+    {"id": "pine", "label": "Midnight Pine", "bg": "#111D19", "ink": "#F6F2E9", "top": "#E8BE5A", "bottom": "#3E9B70"},
+    {"id": "kraft", "label": "Vintage Kraft", "bg": "#EFE2C8", "ink": "#2A2016", "top": "#8F5A32", "bottom": "#2A6D50"},
+    {"id": "frost", "label": "Frosted Sky", "bg": "#EDF4FC", "ink": "#142136", "top": "#5582AB", "bottom": "#1E3A5F"},
+    {"id": "berry", "label": "Holly Berry", "bg": "#FDF1F2", "ink": "#2A1519", "top": "#B91C1C", "bottom": "#166534"},
+    {"id": "gold", "label": "Candle Gold", "bg": "#FBF5E2", "ink": "#241D12", "top": "#CA8A04", "bottom": "#854D0E"},
+]
+STATIONERY_THEME_IDS = frozenset(t["id"] for t in STATIONERY_THEMES)
+
+WAX_SEALS: list[dict[str, str]] = [
+    {"id": "star", "label": "North Star", "mark": "✦"},
+    {"id": "heart", "label": "Warm Heart", "mark": "♥"},
+    {"id": "snow", "label": "Snowflake", "mark": "❄"},
+    {"id": "pine", "label": "Evergreen", "mark": "▲"},
+]
+WAX_SEAL_IDS = frozenset(w["id"] for w in WAX_SEALS)
 
 ENVIRONMENTS: list[dict[str, str]] = [
     {"id": "aurora", "label": "Arctic Aurora", "desc": "Full moon, northern lights & alpine ridge"},
@@ -324,6 +343,8 @@ def default_tree_config(handle: str) -> dict[str, Any]:
         "topper": "star",
         "shape": "classic",
         "scenery": "aurora",
+        "privacyMode": "private",
+        "inviteCode": "",
         "spotifyUrl": "",
         "spotifyTitle": "",
         "showSnow": True,
@@ -361,6 +382,10 @@ def sanitize_config_patch(patch: Any, base: dict[str, Any]) -> dict[str, Any]:
             out["scenery"] = sc
         elif sc in ("night", "frost"):
             out["scenery"] = "aurora"
+    if isinstance(patch.get("privacyMode"), str) and patch["privacyMode"] in PRIVACY_MODES:
+        out["privacyMode"] = patch["privacyMode"]
+    if "inviteCode" in patch and isinstance(patch.get("inviteCode"), str):
+        out["inviteCode"] = re.sub(r"[^A-Z0-9]", "", patch["inviteCode"].strip().upper())[:12]
     if "spotifyUrl" in patch:
         raw_sp = str(patch.get("spotifyUrl") or "").strip()
         if not raw_sp:

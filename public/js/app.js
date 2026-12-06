@@ -26,6 +26,21 @@
     },
   ];
 
+  const STATIONERY_LIST = BOOT.stationeryThemes || [
+    { id: "cotton", label: "Warm Cotton", bg: "#FAF5EB", ink: "#181B24", top: "#C53B41", bottom: "#2A6D50" },
+    { id: "pine", label: "Midnight Pine", bg: "#111D19", ink: "#F6F2E9", top: "#E8BE5A", bottom: "#3E9B70" },
+    { id: "kraft", label: "Vintage Kraft", bg: "#EFE2C8", ink: "#2A2016", top: "#8F5A32", bottom: "#2A6D50" },
+    { id: "frost", label: "Frosted Sky", bg: "#EDF4FC", ink: "#142136", top: "#5582AB", bottom: "#1E3A5F" },
+    { id: "berry", label: "Holly Berry", bg: "#FDF1F2", ink: "#2A1519", top: "#B91C1C", bottom: "#166534" },
+    { id: "gold", label: "Candle Gold", bg: "#FBF5E2", ink: "#241D12", top: "#CA8A04", bottom: "#854D0E" },
+  ];
+  const WAX_SEAL_LIST = BOOT.waxSeals || [
+    { id: "star", label: "North Star", mark: "✦" },
+    { id: "heart", label: "Warm Heart", mark: "♥" },
+    { id: "snow", label: "Snowflake", mark: "❄" },
+    { id: "pine", label: "Evergreen", mark: "▲" },
+  ];
+
   const state = {
     mode: BOOT.mode || "studio",
     handle: BOOT.handle || "",
@@ -34,6 +49,12 @@
     viewMode: "front",
     shaderMode: "ascii",
     exportFmt: "story",
+    exportRes: "hd",
+    exportQr: true,
+    selectedStationery: "cotton",
+    selectedSeal: "star",
+    paused: false,
+    snowDensity: 1.0,
     config: (BOOT.publicTree && BOOT.publicTree.config) || {
       displayName: "Your Holiday Tree",
       themeId: "fairy",
@@ -533,10 +554,23 @@
   document.querySelectorAll(".modal-backdrop").forEach((bg) => {
     bg.addEventListener("click", (e) => { if (e.target === bg) closeModal(bg.id); });
   });
+  function exitSnapshotMode() {
+    const appEl = $("hoho-app");
+    if (appEl) appEl.classList.remove("is-snapshot");
+    if ($("btn-restore-ui")) $("btn-restore-ui").hidden = true;
+  }
+
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && activeModalId) {
-      closeModal(activeModalId);
-      return;
+    if (e.key === "Escape") {
+      if (activeModalId) {
+        closeModal(activeModalId);
+        return;
+      }
+      const appEl = $("hoho-app");
+      if (appEl && appEl.classList.contains("is-snapshot")) {
+        exitSnapshotMode();
+        return;
+      }
     }
     if (e.key === "Tab" && activeModalId) {
       const modal = $(activeModalId);
@@ -562,6 +596,35 @@
   if ($("btn-more-reset")) $("btn-more-reset").addEventListener("click", () => { renderer.resetCamera(); closeModal("more-modal"); });
   if ($("btn-more-explode")) $("btn-more-explode").addEventListener("click", () => { closeModal("more-modal"); renderer.triggerExplode(); showToast("Tree scattered — reassembling"); });
   if ($("btn-more-fireworks")) $("btn-more-fireworks").addEventListener("click", () => { closeModal("more-modal"); renderer.launchRocketFirework(renderer.cssW * 0.4, renderer.cssH * 0.24); renderer.launchRocketFirework(renderer.cssW * 0.65, renderer.cssH * 0.2); if (window.HohoAudio) window.HohoAudio.playCue("firework"); });
+  if ($("btn-more-pause")) {
+    $("btn-more-pause").addEventListener("click", () => {
+      state.paused = !state.paused;
+      if (renderer.setPaused) renderer.setPaused(state.paused);
+      const b = $("btn-more-pause");
+      b.setAttribute("aria-pressed", String(state.paused));
+      b.textContent = state.paused ? "Resume motion" : "Pause motion";
+      showToast(state.paused ? "Tree motion paused" : "Tree motion resumed");
+    });
+  }
+  if ($("btn-more-snapshot")) {
+    $("btn-more-snapshot").addEventListener("click", () => {
+      closeModal("more-modal");
+      const appEl = $("hoho-app");
+      if (appEl) appEl.classList.add("is-snapshot");
+      if ($("btn-restore-ui")) $("btn-restore-ui").hidden = false;
+      showToast("Clean snapshot mode — press Esc or tap Show controls");
+    });
+  }
+  if ($("btn-restore-ui")) $("btn-restore-ui").addEventListener("click", exitSnapshotMode);
+  if ($("input-snow-density")) {
+    $("input-snow-density").addEventListener("input", (e) => {
+      const v = Math.max(0, Math.min(2, parseFloat(e.target.value) || 0));
+      state.snowDensity = v;
+      if (renderer.setSnowDensity) renderer.setSnowDensity(v);
+      if ($("snow-density-label")) $("snow-density-label").textContent = `${Math.round(v * 100)}%`;
+      savePrefs({ snowDensity: v });
+    });
+  }
   if ($("btn-more-support")) $("btn-more-support").addEventListener("click", () => { closeModal("more-modal"); openModal("support-modal"); });
   if ($("btn-auth-support")) $("btn-auth-support").addEventListener("click", () => { closeModal("auth-modal"); openModal("support-modal"); });
   document.querySelectorAll("[data-quality]").forEach((b) => {
@@ -574,12 +637,18 @@
     });
   });
 
-  // Restore saved preferences (BUG-08: World, Shader, Audio timbre, Quality — never autoplay)
+  // Restore saved preferences (BUG-08: World, Shader, Audio timbre, Quality, Snow density — never autoplay)
   if (state.mode === "studio" && SAVED_PREFS.scenery) setScenery(SAVED_PREFS.scenery, false);
   if (SAVED_PREFS.shaderMode) setShaderMode(SAVED_PREFS.shaderMode);
   if (SAVED_PREFS.quality) {
     renderer.setQuality(SAVED_PREFS.quality);
     document.querySelectorAll("[data-quality]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.quality === SAVED_PREFS.quality)));
+  }
+  if (typeof SAVED_PREFS.snowDensity === "number") {
+    state.snowDensity = Math.max(0, Math.min(2, SAVED_PREFS.snowDensity));
+    if (renderer.setSnowDensity) renderer.setSnowDensity(state.snowDensity);
+    if ($("input-snow-density")) $("input-snow-density").value = String(state.snowDensity);
+    if ($("snow-density-label")) $("snow-density-label").textContent = `${Math.round(state.snowDensity * 100)}%`;
   }
 
   // Audio, Reverb & Fireplace Controls (with full aria-pressed — BUG-04)
@@ -589,6 +658,8 @@
     const fireBtn = $("btn-fire-toggle");
     const musicLabel = $("music-label");
     const optFire = $("opt-fireplace");
+    const muteBtn = $("btn-audio-mute");
+    const volSlider = $("input-audio-volume");
 
     window.HohoAudio.subscribe((snap) => {
       if (musicBtn) {
@@ -601,11 +672,21 @@
         fireBtn.setAttribute("aria-pressed", String(snap.fireOn));
       }
       if (optFire) optFire.checked = snap.fireOn;
+      if (muteBtn) {
+        muteBtn.setAttribute("aria-pressed", String(Boolean(snap.muted)));
+        muteBtn.textContent = snap.muted ? "Unmute" : "Mute";
+      }
+      if (volSlider && typeof snap.volume === "number" && document.activeElement !== volSlider) {
+        volSlider.value = String(snap.volume);
+      }
       document.querySelectorAll("[data-audio-mode]").forEach((b) => {
         b.setAttribute("aria-selected", String(b.dataset.audioMode === snap.mode));
       });
       renderPlaylist(snap);
     });
+
+    if (muteBtn) muteBtn.addEventListener("click", () => { if (window.HohoAudio.toggleMute) window.HohoAudio.toggleMute(); });
+    if (volSlider) volSlider.addEventListener("input", (e) => { if (window.HohoAudio.setVolume) window.HohoAudio.setVolume(parseFloat(e.target.value)); });
 
     if (musicBtn) musicBtn.addEventListener("click", () => window.HohoAudio.toggle());
     if (fireBtn) {
@@ -683,6 +764,15 @@
     const envHint = $("env-hint");
     const paper = $("letter-paper");
     const actions = $("letter-actions");
+    const st = STATIONERY_LIST.find((s) => s.id === (msg.stationeryTheme || "cotton")) || STATIONERY_LIST[0];
+    const ws = WAX_SEAL_LIST.find((w) => w.id === (msg.waxSeal || "star")) || WAX_SEAL_LIST[0];
+    if ($("wax-seal")) $("wax-seal").textContent = ws.mark || "✦";
+    if (paper) {
+      paper.style.background = st.bg;
+      paper.style.color = st.ink;
+      paper.style.borderTopColor = st.top;
+      paper.style.borderBottomColor = st.bottom;
+    }
 
     env3d.classList.remove("is-open");
     envStage.hidden = false;
@@ -730,6 +820,9 @@
             ? "Dear Holiday Friend,"
             : `Dear ${state.config.displayName || state.handle},`;
           $("letter-body").textContent = revealedBody;
+          if ($("letter-signoff")) {
+            $("letter-signoff").textContent = `— Warmly, ${msg.senderName || "A Secret Holiday Friend"}`;
+          }
           paper.hidden = false;
           actions.hidden = isDemo;
         }, 460);
@@ -866,6 +959,29 @@
       if (el) el.addEventListener("change", () => patchTreeConfig({ [key]: el.checked }));
     });
 
+    if ($("set-privacy-mode")) {
+      $("set-privacy-mode").addEventListener("change", () => {
+        const box = $("invite-code-box");
+        if (box) box.hidden = $("set-privacy-mode").value !== "invite";
+      });
+    }
+
+    if ($("btn-rotate-invite")) {
+      $("btn-rotate-invite").addEventListener("click", async () => {
+        try {
+          const r = await fetch(`/api/trees/${encodeURIComponent(state.handle)}/invite/rotate`, { method: "POST" });
+          const d = await r.json();
+          if (!r.ok || !d.ok) { showToast(d.error || "Could not generate invite code"); return; }
+          state.config.inviteCode = d.inviteCode;
+          state.config.privacyMode = "invite";
+          updateStudioUI();
+          showToast(`Invite code rotated: ${d.inviteCode}`);
+        } catch (_) {
+          showToast("Network error rotating invite code");
+        }
+      });
+    }
+
     if ($("settings-form")) {
       $("settings-form").addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -874,6 +990,7 @@
           prompt: $("set-prompt").value,
           instagramHandle: $("set-ig").value,
           mutedWords: $("set-muted").value,
+          privacyMode: $("set-privacy-mode") ? $("set-privacy-mode").value : "private",
           christmasLock: $("set-christmas-lock").checked,
           pauseInbox: $("set-pause-inbox").checked,
         });
@@ -903,6 +1020,41 @@
             .catch(() => showToast("Could not copy automatically — select the link to copy"));
         } else {
           showToast(currentShareUrl());
+        }
+      });
+    }
+    if ($("btn-native-share")) {
+      $("btn-native-share").addEventListener("click", async () => {
+        const shareUrl = currentShareUrl();
+        const title = `${state.config.displayName || `@${state.handle}`}'s Holiday Tree`;
+        const text = state.config.prompt || "Hang an anonymous ornament & secret holiday letter on my 3D ASCII tree!";
+        if (navigator.share) {
+          try {
+            await navigator.share({ title, text, url: shareUrl });
+            return;
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+          }
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(shareUrl).then(() => showToast("Share link copied")).catch(() => showToast(shareUrl));
+        } else {
+          showToast(shareUrl);
+        }
+      });
+    }
+    if ($("btn-download-qr-only")) {
+      $("btn-download-qr-only").addEventListener("click", async () => {
+        if (!window.HohoShare || !window.HohoShare.renderStandaloneQrPng) return;
+        try {
+          if (!state.qrMatrix) await refreshQrMatrix();
+          const th = BOOT.themes[state.config.themeId] || BOOT.themes.fairy;
+          const url = await window.HohoShare.renderStandaloneQrPng(state.qrMatrix, state.handle, th.swatch);
+          if (!url) { showToast("QR code not ready yet"); return; }
+          window.HohoShare.downloadDataUrl(url, `hoho-${state.handle}-qr.png`);
+          showToast("Standalone QR PNG downloaded");
+        } catch (_) {
+          showToast("Could not export QR image");
         }
       });
     }
@@ -946,6 +1098,9 @@
         }
       });
     }
+    if ($("btn-letter-print")) {
+      $("btn-letter-print").addEventListener("click", () => window.print());
+    }
     if ($("btn-letter-delete")) {
       $("btn-letter-delete").addEventListener("click", async () => {
         if (!state.activeLetter) return;
@@ -981,13 +1136,27 @@
         await refreshExportPreview();
       });
     });
+    document.querySelectorAll("[data-export-res]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        state.exportRes = b.dataset.exportRes;
+        document.querySelectorAll("[data-export-res]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+        await refreshExportPreview();
+      });
+    });
+    if ($("opt-export-qr")) {
+      $("opt-export-qr").addEventListener("change", async (e) => {
+        state.exportQr = Boolean(e.target.checked);
+        await refreshExportPreview();
+      });
+    }
     if ($("btn-download-png")) {
       $("btn-download-png").addEventListener("click", async () => {
         try {
           const url = await renderCurrentExport();
           if (!url) { showToast("Could not export PNG"); return; }
-          window.HohoShare.downloadDataUrl(url, `hoho-${state.handle}-${state.exportFmt}.png`);
-          showToast("HD PNG downloaded");
+          const suffix = state.exportFmt === "wallpaper" ? "wallpaper" : `${state.exportFmt}-${state.exportRes}`;
+          window.HohoShare.downloadDataUrl(url, `hoho-${state.handle}-${suffix}.png`);
+          showToast(`${state.exportRes === "4k" && state.exportFmt !== "wallpaper" ? "4K Ultra" : "HD"} PNG downloaded`);
         } catch (_) {
           showToast("Export failed in this browser");
         }
@@ -1056,8 +1225,27 @@
     hydrateOwnerSession();
   }
 
+  function updateExportMetaLabel() {
+    const lbl = $("export-meta-label");
+    if (!lbl) return;
+    if (state.exportFmt === "wallpaper") {
+      lbl.textContent = "1170 × 2532 PNG · Phone Lock Screen Wallpaper";
+      return;
+    }
+    const base = state.exportFmt === "landscape"
+      ? [1920, 1080]
+      : state.exportFmt === "square"
+        ? [1080, 1080]
+        : state.exportFmt === "post"
+          ? [1080, 1350]
+          : [1080, 1920];
+    const mult = state.exportRes === "4k" ? 2 : 1;
+    lbl.textContent = `${base[0] * mult} × ${base[1] * mult} PNG · ${state.exportQr ? "Scannable ECC-M QR" : "Clean artwork (no QR)"}`;
+  }
+
   async function renderCurrentExport() {
     if (!window.HohoShare) return "";
+    updateExportMetaLabel();
     const th = BOOT.themes[state.config.themeId] || BOOT.themes.fairy;
     return window.HohoShare.renderInvitePng(state.exportFmt, {
       handle: state.handle,
@@ -1066,6 +1254,8 @@
       qrMatrix: state.qrMatrix,
       shareUrl: currentShareUrl(),
       treeCanvas: canvas,
+      resolution: state.exportRes,
+      includeQr: state.exportQr,
     });
   }
   async function refreshExportPreview() {
@@ -1176,6 +1366,23 @@
     $("set-christmas-lock").checked = Boolean(c.christmasLock);
     $("set-pause-inbox").checked = Boolean(c.pauseInbox);
 
+    const pMode = c.privacyMode || "private";
+    if ($("privacy-pill")) {
+      $("privacy-pill").textContent = pMode === "invite" ? "Invite-only" : pMode === "public" ? "Public" : "Private link";
+    }
+    if ($("set-privacy-mode")) $("set-privacy-mode").value = pMode;
+    if ($("invite-code-box")) $("invite-code-box").hidden = pMode !== "invite";
+    if ($("set-invite-code-val")) $("set-invite-code-val").textContent = c.inviteCode || "Click Rotate code";
+
+    const shareUrl = currentShareUrl();
+    const shareText = `${c.prompt || "Hang a secret holiday letter on my 3D ASCII tree!"} — ${shareUrl}`;
+    if ($("share-x-link")) $("share-x-link").href = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
+    if ($("share-wa-link")) $("share-wa-link").href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+    if ($("share-fb-link")) $("share-fb-link").href = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
+    if ($("share-mail-link")) {
+      $("share-mail-link").href = `mailto:?subject=${encodeURIComponent(`Hang an ornament on ${c.displayName || `@${state.handle}`}'s Holiday Tree`)}&body=${encodeURIComponent(shareText)}`;
+    }
+
     const hasGoogle = state.linkedProviders.includes("google");
     $("btn-link-google").hidden = !state.googleEnabled || hasGoogle;
     $("btn-unlink-google").hidden = !hasGoogle;
@@ -1200,7 +1407,7 @@
       }
     }
     if (!state.messages.length) {
-      list.innerHTML = `<p class="lead">No letters yet — share your QR or link so friends can hang the first ornament!</p>`;
+      list.innerHTML = `<div class="rabbit-empty"><pre aria-hidden="true"> (\\_/) \n ( •_•)\n / &gt;✦</pre><p class="lead">No letters yet — share your QR or bio link so friends can hang the first ornament!</p></div>`;
       return;
     }
     list.innerHTML = "";
@@ -1383,20 +1590,88 @@
     }
 
     const bodyEl = $("visitor-body");
+    const senderEl = $("visitor-sender");
+    const inviteEl = $("visitor-invite-code");
+    const oneTimeEl = $("visitor-onetime");
+    const draftKey = `hoho_draft_${state.handle}`;
+
+    function saveVisitorDraft() {
+      try {
+        localStorage.setItem(draftKey, JSON.stringify({
+          body: bodyEl ? bodyEl.value : "",
+          senderName: senderEl ? senderEl.value : "",
+          stationeryTheme: state.selectedStationery,
+          waxSeal: state.selectedSeal,
+        }));
+      } catch (_) {}
+    }
+
+    const savedDraft = (() => {
+      try { return JSON.parse(localStorage.getItem(draftKey) || "null"); } catch (_) { return null; }
+    })();
+    if (savedDraft) {
+      if (savedDraft.stationeryTheme) state.selectedStationery = savedDraft.stationeryTheme;
+      if (savedDraft.waxSeal) state.selectedSeal = savedDraft.waxSeal;
+      if (bodyEl && savedDraft.body) {
+        bodyEl.value = savedDraft.body;
+        if ($("visitor-char-count")) $("visitor-char-count").textContent = `${bodyEl.value.length} / 320`;
+      }
+      if (senderEl && savedDraft.senderName) senderEl.value = savedDraft.senderName;
+    }
+
+    const stGrid = $("stationery-grid");
+    if (stGrid) {
+      STATIONERY_LIST.forEach((st) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "stationery-chip";
+        b.dataset.stationery = st.id;
+        b.setAttribute("aria-pressed", String(state.selectedStationery === st.id));
+        b.innerHTML = `<span class="stationery-swatch" style="background:${st.bg};border-top:2px solid ${st.top};border-bottom:2px solid ${st.bottom}"></span><span>${st.label}</span>`;
+        b.addEventListener("click", () => {
+          state.selectedStationery = st.id;
+          stGrid.querySelectorAll(".stationery-chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+          saveVisitorDraft();
+        });
+        stGrid.appendChild(b);
+      });
+    }
+
+    const sealGrid = $("wax-seal-grid");
+    if (sealGrid) {
+      WAX_SEAL_LIST.forEach((ws) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "seal-chip";
+        b.dataset.seal = ws.id;
+        b.setAttribute("aria-pressed", String(state.selectedSeal === ws.id));
+        b.innerHTML = `<span class="seal-mark" aria-hidden="true">${ws.mark}</span><span>${ws.label}</span>`;
+        b.addEventListener("click", () => {
+          state.selectedSeal = ws.id;
+          sealGrid.querySelectorAll(".seal-chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+          saveVisitorDraft();
+        });
+        sealGrid.appendChild(b);
+      });
+    }
+
     document.querySelectorAll(".vibe-chip").forEach((chip) => {
       chip.addEventListener("click", () => {
         if (!bodyEl) return;
         bodyEl.value = chip.dataset.vibe || "";
         bodyEl.focus();
         if ($("visitor-char-count")) $("visitor-char-count").textContent = `${bodyEl.value.length} / 320`;
+        saveVisitorDraft();
       });
     });
 
     if (bodyEl) {
       bodyEl.addEventListener("input", () => {
         if ($("visitor-char-count")) $("visitor-char-count").textContent = `${bodyEl.value.length} / 320`;
+        saveVisitorDraft();
       });
     }
+    if (senderEl) senderEl.addEventListener("input", saveVisitorDraft);
 
     const form = $("visitor-form");
     if (form) {
@@ -1410,7 +1685,12 @@
           const payload = {
             body: bodyEl.value,
             website: $("visitor-honeypot").value,
+            stationeryTheme: state.selectedStationery,
+            waxSeal: state.selectedSeal,
+            senderName: senderEl ? senderEl.value.trim() : "",
+            oneTimeReveal: Boolean(oneTimeEl && oneTimeEl.checked),
           };
+          if (inviteEl) payload.inviteCode = inviteEl.value.trim();
           if (state.selectedOrnament >= 0) payload.ornamentType = state.selectedOrnament;
           const res = await fetch(`/api/trees/${encodeURIComponent(state.handle)}/messages`, {
             method: "POST",
@@ -1424,6 +1704,9 @@
             return;
           }
           bodyEl.value = "";
+          if (senderEl) senderEl.value = "";
+          if (oneTimeEl) oneTimeEl.checked = false;
+          try { localStorage.removeItem(draftKey); } catch (_) {}
           if ($("visitor-char-count")) $("visitor-char-count").textContent = "0 / 320";
           if (!state.ornaments.some((o) => o.id === data.ornament.id)) {
             state.ornaments.push(data.ornament);

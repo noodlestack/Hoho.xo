@@ -89,7 +89,7 @@ def render_og_image_png(
     accent = theme["swatch"]
     foliage = theme["foliage"][3]
 
-    badge_text = f"HOHO.XO  ·  {theme['label'].upper()} TREE"
+    badge_text = f"HOHO.XO  ·  CHRISTMAS 2026  ·  {theme['label'].upper()} TREE"
     draw.text((76, 86), badge_text, fill=accent, font=font_sm)
 
     heading = f"@{handle}" if handle else "Hoho.xo"
@@ -97,7 +97,7 @@ def render_og_image_png(
 
     sub = (
         prompt
-        or "Share a 3D ASCII Christmas tree link. Friends send anonymous notes that hang as ornaments."
+        or "Plant your 3D ASCII holiday tree. Share one QR or bio link. Unfold secret letters on Christmas."
     )[:110]
     lines: list[str] = []
     cur = ""
@@ -112,34 +112,56 @@ def render_og_image_png(
         lines.append(cur)
 
     for idx, line in enumerate(lines[:3]):
-        draw.text((76, 270 + idx * 42), line, fill="#B2B7C4", font=font_md)
+        draw.text((76, 266 + idx * 42), line, fill="#B2B7C4", font=font_md)
 
     count_label = (
-        f"{ornament_count} {'ornament' if ornament_count == 1 else 'ornaments'} hung"
+        f"{ornament_count} {'ornament' if ornament_count == 1 else 'ornaments'} hung on this tree"
         if handle
-        else "100% anonymous · Zero visitor sign-in"
+        else "8 winter worlds · Anonymous holiday letters · Zero sign-in"
     )
-    draw.text((76, 470), count_label, fill=foliage, font=font_sm)
+    draw.text((76, 458), count_label, fill=foliage, font=font_sm)
     draw.text(
-        (76, 520),
-        "Scan or tap to hang an anonymous holiday letter · made by noodlestack",
+        (76, 514),
+        "Scan QR or tap link to hang a holiday ornament · hoho-xo.vercel.app",
         fill="#8E96A8",
         font=font_sm,
     )
 
     ascii_rows = [
-        "      *      ",
-        "     /+\\     ",
-        "    * . +    ",
-        "   /+ @ .\\   ",
-        "  . + * o +  ",
-        " / o . + * \\ ",
-        "+ * @ . + o *",
-        "     |||     ",
+        "     *     ",
+        "    /+\\    ",
+        "   * . +   ",
+        "  /+ @ .\\  ",
+        " / o + * \\ ",
+        "+ * @ . + *",
+        "    |||    ",
     ]
     for idx, row in enumerate(ascii_rows):
-        color = theme["star"] if idx == 0 else theme["trunk"] if idx == 7 else foliage
-        draw.text((855, 130 + idx * 46), row, fill=color, font=font_sm)
+        color = theme["star"] if idx == 0 else theme["trunk"] if idx == 6 else foliage
+        draw.text((876, 86 + idx * 32), row, fill=color, font=font_sm)
+
+    # Embedded scannable mini QR plate inside right panel for direct social sharing
+    target_url = f"https://hoho-xo.vercel.app/t/{handle}" if handle else "https://hoho-xo.vercel.app"
+    qr_data = generate_qr_matrix(target_url, high_contrast=False)
+    n = int(qr_data["size"])
+    grid = qr_data["grid"]
+    qr_box = 200
+    qr_x0 = 860
+    qr_y0 = 336
+    draw.rounded_rectangle(
+        [qr_x0 - 14, qr_y0 - 14, qr_x0 + qr_box + 14, qr_y0 + qr_box + 14],
+        radius=16,
+        fill="#FAF5EB",
+        outline=accent,
+        width=3,
+    )
+    cell = qr_box / max(1, n)
+    for r in range(n):
+        for c in range(n):
+            if grid[r * n + c]:
+                x1 = int(qr_x0 + c * cell)
+                y1 = int(qr_y0 + r * cell)
+                draw.rectangle([x1, y1, int(x1 + cell + 0.8), int(y1 + cell + 0.8)], fill="#07080D")
 
     buf = io.BytesIO()
     img.save(buf, format="PNG", optimize=True)
