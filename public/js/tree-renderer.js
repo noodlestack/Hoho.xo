@@ -261,13 +261,24 @@
       this.ornaments = [];
       this.qrMatrix = null;
 
-      this.reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const urlSeed = typeof window !== "undefined" && window.location
+        ? new URLSearchParams(window.location.search).get("seed")
+        : null;
+      this.sceneSeed = urlSeed || "hoho";
+      this._motionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+      this.reducedMotion = Boolean(this._motionQuery && this._motionQuery.matches);
+      if (this._motionQuery && this._motionQuery.addEventListener) {
+        this._motionQuery.addEventListener("change", (ev) => {
+          this.reducedMotion = ev.matches;
+          if (ev.matches) this.growProgress = 1;
+        });
+      }
       this.lowPower = Boolean(
         (window.matchMedia && window.matchMedia("(max-width: 700px), (pointer: coarse)").matches) ||
         (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
       );
 
-      const built = buildCloud(null, "hoho", this.lowPower);
+      const built = buildCloud(null, this.sceneSeed, this.lowPower);
       this.cloud = built.pts;
       this.lightCount = built.lightCount;
 
@@ -342,9 +353,20 @@
       this._ro.observe(this.canvas.parentElement || this.canvas);
 
       this._running = true;
+      this._pausedHidden = false;
+      if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", () => {
+          this._pausedHidden = document.hidden;
+          this._lastT = performance.now();
+        });
+      }
       this._lastT = performance.now();
       this._loop = (t) => {
         if (!this._running) return;
+        if (this._pausedHidden) {
+          requestAnimationFrame(this._loop);
+          return;
+        }
         const dt = Math.min(0.05, (t - this._lastT) / 1000);
         this._lastT = t;
         this._fpsFrames += 1;
