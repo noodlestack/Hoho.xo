@@ -140,7 +140,7 @@
       b.setAttribute("aria-pressed", String(b.dataset.view === mode));
     });
     const qrBtn = $("btn-stage-qr");
-    if (qrBtn) qrBtn.textContent = mode === "qr" ? "Back to 3D tree" : "Tap tree for QR";
+    if (qrBtn) qrBtn.textContent = mode === "qr" ? "Tree" : "QR";
     if (window.HohoAudio) window.HohoAudio.playCue("qr");
     syncRenderer();
   }
@@ -181,18 +181,22 @@
   }
 
   function initEnvironmentControls() {
-    const landingBar = $("landing-env-bar");
+    const modalGrid = $("env-modal-grid");
     const studioGrid = $("env-grid");
     ENVS.forEach((env) => {
-      if (landingBar) {
+      if (modalGrid) {
         const b = document.createElement("button");
         b.type = "button";
-        b.className = "env-chip";
+        b.className = "env-card-btn";
         b.dataset.envId = env.id;
         b.setAttribute("aria-pressed", String((state.config.scenery || "aurora") === env.id));
-        b.textContent = env.label;
-        b.addEventListener("click", () => setScenery(env.id, false));
-        landingBar.appendChild(b);
+        b.innerHTML = `<strong>${env.label}</strong><span>${env.desc || ""}</span>`;
+        b.addEventListener("click", () => {
+          setScenery(env.id, state.authenticated);
+          if ($("env-modal")) $("env-modal").hidden = true;
+          showToast(`World: ${env.label}`);
+        });
+        modalGrid.appendChild(b);
       }
       if (studioGrid) {
         const b = document.createElement("button");
@@ -205,13 +209,10 @@
         studioGrid.appendChild(b);
       }
     });
-    const cyc = $("btn-env-cycle");
-    if (cyc) {
-      cyc.addEventListener("click", () => {
-        const idx = Math.max(0, ENVS.findIndex((e) => e.id === (state.config.scenery || "aurora")));
-        const next = ENVS[(idx + 1) % ENVS.length];
-        setScenery(next.id, state.authenticated);
-        showToast(`Environment: ${next.label}`);
+    const openBtn = $("btn-env-open");
+    if (openBtn) {
+      openBtn.addEventListener("click", () => {
+        if ($("env-modal")) $("env-modal").hidden = false;
       });
     }
     setScenery(state.config.scenery || "aurora", false);
@@ -865,6 +866,9 @@
     const appEl = $("hoho-app");
     if (appEl) appEl.classList.remove("is-landing");
     if ($("landing-hero")) $("landing-hero").hidden = true;
+    if ($("landing-legal-dock")) $("landing-legal-dock").hidden = true;
+    if ($("btn-hero-plant")) $("btn-hero-plant").hidden = true;
+    if ($("btn-hero-demo")) $("btn-hero-demo").hidden = true;
     if ($("panel-column")) $("panel-column").hidden = false;
     if ($("btn-landing-login")) $("btn-landing-login").hidden = true;
     if ($("btn-mail-open")) $("btn-mail-open").hidden = false;

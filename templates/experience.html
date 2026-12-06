@@ -70,29 +70,11 @@
       <canvas id="tree-canvas" class="tree-canvas"></canvas>
       <div id="stage-toast" class="toast-banner" role="status" aria-live="polite" hidden></div>
 
-      <!-- Floating Editorial Landing Hero (only visible on unauthenticated /) -->
+      <!-- Zero-Box Unobstructed Whisper Caption (never blocks the tree) -->
       {% if mode == "studio" %}
-      <div id="landing-hero" class="landing-hero">
-        <div class="landing-hero-copy">
-          <p class="eyebrow">3D ASCII holiday tree &amp; secret letters</p>
-          <h1 class="landing-title">Plant your 3D ASCII holiday tree</h1>
-          <p class="landing-sub">Share one QR or bio link. Friends hang ornaments in real time and you unfold secret letters on Christmas.</p>
-          <div class="landing-actions">
-            <button type="button" id="btn-hero-plant" class="btn btn-primary btn-hero">Plant your tree</button>
-            <button type="button" id="btn-hero-demo" class="btn btn-ghost btn-hero-sec">Unwrap a demo letter</button>
-          </div>
-          <div class="env-quick-bar" id="landing-env-bar" role="group" aria-label="Choose winter environment"></div>
-          <p class="landing-hint">Drag to orbit · Tap the star for rockets · Click any ornament</p>
-        </div>
-        <div class="landing-footer-links">
-          <span>noodlestack</span>
-          <span>·</span>
-          <button type="button" class="link-btn" id="btn-landing-support">Support</button>
-          <span>·</span>
-          <a href="/privacy">Privacy</a>
-          <span>·</span>
-          <a href="/terms">Terms</a>
-        </div>
+      <div id="landing-hero" class="landing-whisper" aria-label="Hoho.xo introduction">
+        <h1 class="whisper-title">Plant your 3D ASCII holiday tree</h1>
+        <p class="whisper-sub">Share one QR or bio link · Unfold secret letters on Christmas</p>
       </div>
       {% endif %}
     </div>
@@ -105,13 +87,30 @@
           <button type="button" id="btn-zoom-in" class="zoom-btn" aria-label="Zoom in">+</button>
           <button type="button" id="btn-zoom-reset" class="zoom-btn" aria-label="Reset camera">↺</button>
         </div>
-        <span id="telemetry-pill" class="telemetry-pill" aria-hidden="true">60 fps · 4600 glyphs</span>
+        <span id="telemetry-pill" class="telemetry-pill hide-md" aria-hidden="true">60 fps · 4750 glyphs</span>
+        {% if mode == "studio" %}
+        <div id="landing-legal-dock" class="dock-legal hide-md">
+          <button type="button" class="link-btn" id="btn-landing-support">Support</button>
+          <span>·</span>
+          <a href="/privacy">Privacy</a>
+          <span>·</span>
+          <a href="/terms">Terms</a>
+        </div>
+        {% endif %}
       </div>
-      <button type="button" id="btn-stage-qr" class="pill-btn">Tap tree for QR</button>
+
+      <div class="stage-footer-center">
+        {% if mode == "studio" %}
+        <button type="button" id="btn-hero-plant" class="pill-btn is-gold">Plant your tree</button>
+        <button type="button" id="btn-hero-demo" class="pill-btn">Demo letter</button>
+        {% endif %}
+        <button type="button" id="btn-stage-qr" class="pill-btn">QR</button>
+      </div>
+
       <div class="stage-footer-right">
-        <button type="button" id="btn-env-cycle" class="pill-btn" title="Switch winter environment">World: <span id="env-cycle-label">Arctic Aurora</span></button>
-        <button type="button" id="btn-explode" class="pill-btn" title="Burst and reassemble tree">Explode</button>
-        <button type="button" id="btn-fireworks" class="pill-btn" title="Launch rocket fireworks">Fireworks</button>
+        <button type="button" id="btn-env-open" class="pill-btn" title="Choose winter environment">World: <span id="env-cycle-label">Arctic Aurora</span></button>
+        <button type="button" id="btn-explode" class="pill-btn hide-xs" title="Burst and reassemble tree">Explode</button>
+        <button type="button" id="btn-fireworks" class="pill-btn hide-xs" title="Launch rocket fireworks">Fireworks</button>
       </div>
     </footer>
   </section>
@@ -519,6 +518,18 @@
       <button type="button" id="btn-google-plant-new" class="btn btn-primary">Plant new tree</button>
       <button type="button" id="btn-google-disconnect-modal" class="btn btn-ghost">Disconnect Google</button>
     </div>
+  </div>
+</div>
+
+<!-- 8-World Environment Picker Modal (keeps the tree stage 100% unobstructed) -->
+<div id="env-modal" class="modal-backdrop" hidden>
+  <div class="modal-card modal-auth" role="dialog" aria-modal="true" aria-labelledby="env-modal-title">
+    <div class="modal-head">
+      <h2 id="env-modal-title">Choose your winter world</h2>
+      <button type="button" class="icon-btn" data-close-modal="env-modal" aria-label="Close">✕</button>
+    </div>
+    <p class="lead">Pick where your 3D holiday tree is planted. Your chosen world saves to your tree link.</p>
+    <div id="env-modal-grid" class="env-modal-grid"></div>
   </div>
 </div>
 
