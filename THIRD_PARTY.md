@@ -30,9 +30,9 @@ All runtime audio is 100% self-hosted (`default-src 'self'`) or synthesized clie
 
 ---
 
-## 2.5 Illustrated Holiday Ornament SVGs (`public/assets/ornaments/`)
+## 2.5 Illustrated Holiday Ornament & Environment SVGs (`public/assets/`)
 
-16 color vector holiday ornaments (`ornament-{red,gold,green,blue,purple}.svg`, `christmas-star.svg`, `candy-cane.svg`, `jingle-bell.svg`, `gift-box.svg`, `snowflake.svg`, `red-stocking.svg`, `wreath.svg`, `snow-globe.svg`, `snowman.svg`, `gingerbread-man.svg`, `christmas-lights.svg`) downloaded locally from [`kangchainx/github-christmas-kit`](https://github.com/kangchainx/github-christmas-kit) (**MIT License**), served strictly under `default-src 'self'`.
+16 color vector holiday ornaments (`public/assets/ornaments/*.svg`) and 12 winter scene prop SVGs (`public/assets/props/{snowy-house,fireplace,sleigh,reindeer,candle,campfire,hot-chocolate,holly-branch,mistletoe,poinsettia,christmas-bow,yule-log}.svg`) downloaded locally from [`kangchainx/github-christmas-kit`](https://github.com/kangchainx/github-christmas-kit) (**MIT License**), served strictly under `default-src 'self'`.
 
 ---
 

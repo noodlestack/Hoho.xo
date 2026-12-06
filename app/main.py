@@ -22,6 +22,7 @@ CSP_HEADER = "; ".join(
         "media-src 'self' data: blob:",
         "font-src 'self' data:",
         "connect-src 'self'",
+        "frame-src 'self' https://open.spotify.com",
         "worker-src 'self' blob:",
         "frame-ancestors 'none'",
         "base-uri 'self'",

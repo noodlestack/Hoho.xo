@@ -252,6 +252,7 @@
       this.ornamentTypes = this.opts.ornamentTypes || [];
       this.ornamentColors = this.opts.ornamentColors || ["#E8BE5A"];
       this.themeId = "fairy";
+      this.scenery = "aurora"; // aurora | cabin | city | forest | village | lake | hearth | dusk
       this.viewMode = "front";
       this.shaderMode = "ascii"; // "ascii" | "bayer" | "phosphor" | "nebula" | "dim"
       this.showSnow = true;
@@ -277,6 +278,17 @@
         img.decoding = "async";
         img.src = o.svg;
         img.onload = () => this.svgSprites.set(idx, img);
+      });
+
+      this.propSprites = new Map();
+      [
+        "snowy-house", "fireplace", "sleigh", "reindeer",
+        "candle", "campfire", "hot-chocolate", "yule-log",
+      ].forEach((name) => {
+        const img = new Image();
+        img.decoding = "async";
+        img.src = `/assets/props/${name}.svg`;
+        img.onload = () => this.propSprites.set(name, img);
       });
 
       this.rotY = 0;
@@ -487,6 +499,7 @@
         if (patch.themeId !== this.themeId && !this.reducedMotion) this.growProgress = 0.05;
         this.themeId = patch.themeId;
       }
+      if (patch.scenery) this.scenery = patch.scenery;
       if (patch.viewMode) this.viewMode = patch.viewMode;
       if (patch.shaderMode) {
         if (patch.shaderMode === "phosphor" && this.shaderMode !== "phosphor") {
@@ -518,44 +531,130 @@
       this.setZoom(1.0);
     }
 
-    // Grounded Arctic Night World (Moon + Aurora + Pine Ridge + Snowy Hill)
+    // 8 Distinct Holiday Environments with Physically Planted Tree Base & MIT SVG Props
     _drawWorld(ctx, w, h, t, theme) {
       const dimMul = this.shaderMode === "dim" ? 0.42 : 1.0;
       const isPhosphor = this.shaderMode === "phosphor";
+      const sc = this.scenery || "aurora";
+
+      // 1. Environment Sky Gradient
       const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, isPhosphor ? "#030b06" : "#05070d");
-      bg.addColorStop(0.62, isPhosphor ? "#05140b" : "#0a101d");
-      bg.addColorStop(1, "#070b14");
+      if (isPhosphor) {
+        bg.addColorStop(0, "#030b06");
+        bg.addColorStop(0.62, "#05140b");
+        bg.addColorStop(1, "#040d07");
+      } else if (sc === "cabin") {
+        bg.addColorStop(0, "#0d0a14");
+        bg.addColorStop(0.55, "#1b1420");
+        bg.addColorStop(1, "#18100d");
+      } else if (sc === "city") {
+        bg.addColorStop(0, "#050712");
+        bg.addColorStop(0.6, "#0d1428");
+        bg.addColorStop(1, "#090c16");
+      } else if (sc === "forest") {
+        bg.addColorStop(0, "#040b0c");
+        bg.addColorStop(0.58, "#081b1a");
+        bg.addColorStop(1, "#050d0c");
+      } else if (sc === "village") {
+        bg.addColorStop(0, "#081020");
+        bg.addColorStop(0.6, "#14223a");
+        bg.addColorStop(1, "#090e1a");
+      } else if (sc === "lake") {
+        bg.addColorStop(0, "#040914");
+        bg.addColorStop(0.56, "#0a1c2e");
+        bg.addColorStop(1, "#06101c");
+      } else if (sc === "hearth") {
+        bg.addColorStop(0, "#140b0a");
+        bg.addColorStop(0.58, "#22120f");
+        bg.addColorStop(1, "#120907");
+      } else if (sc === "dusk") {
+        bg.addColorStop(0, "#160d1c");
+        bg.addColorStop(0.52, "#2f1b2e");
+        bg.addColorStop(1, "#1b121b");
+      } else {
+        bg.addColorStop(0, "#05070d");
+        bg.addColorStop(0.62, "#0a101d");
+        bg.addColorStop(1, "#070b14");
+      }
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      // Soft Arctic Full Moon (upper-left sky)
+      // 2. Sky Features (Moon / Sleigh / Lanterns / Fairy String)
       if (this.morph < 0.85) {
-        const mx = w * 0.22;
-        const my = h * 0.2;
+        const aVis = (1 - this.morph) * dimMul;
         ctx.save();
-        ctx.globalAlpha = (1 - this.morph) * dimMul;
-        const mHalo = ctx.createRadialGradient(mx, my, 8, mx, my, Math.min(w, h) * 0.16);
-        mHalo.addColorStop(0, isPhosphor ? "rgba(134, 239, 172, 0.38)" : "rgba(246, 242, 233, 0.34)");
-        mHalo.addColorStop(0.35, isPhosphor ? "rgba(74, 222, 128, 0.10)" : "rgba(186, 214, 245, 0.09)");
-        mHalo.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = mHalo;
-        ctx.beginPath();
-        ctx.arc(mx, my, Math.min(w, h) * 0.16, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha = aVis;
 
-        ctx.fillStyle = isPhosphor ? "#bbf7d0" : "#f6f2e9";
-        ctx.beginPath();
-        ctx.arc(mx, my, Math.max(12, Math.min(w, h) * 0.022), 0, Math.PI * 2);
-        ctx.fill();
+        if (sc === "aurora" || sc === "forest" || sc === "lake" || sc === "village" || sc === "city") {
+          const mx = w * (sc === "city" ? 0.78 : 0.22);
+          const my = h * 0.2;
+          const mr = Math.max(12, Math.min(w, h) * 0.022);
+          const mHalo = ctx.createRadialGradient(mx, my, 4, mx, my, Math.min(w, h) * 0.16);
+          mHalo.addColorStop(0, isPhosphor ? "rgba(134, 239, 172, 0.36)" : "rgba(246, 242, 233, 0.32)");
+          mHalo.addColorStop(0.35, "rgba(186, 214, 245, 0.08)");
+          mHalo.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = mHalo;
+          ctx.beginPath();
+          ctx.arc(mx, my, Math.min(w, h) * 0.16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = isPhosphor ? "#bbf7d0" : "#f6f2e9";
+          ctx.beginPath();
+          ctx.arc(mx, my, mr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if ((sc === "aurora" || sc === "forest") && this.propSprites.get("sleigh")) {
+          const slX = ((t * 28) % (w + 180)) - 90;
+          const slY = h * 0.15 + Math.sin(t * 1.1) * 10;
+          ctx.globalAlpha = aVis * 0.72;
+          ctx.drawImage(this.propSprites.get("sleigh"), slX, slY, 54, 34);
+          ctx.globalAlpha = aVis;
+        }
+
+        if (sc === "dusk") {
+          for (let i = 0; i < 9; i += 1) {
+            const lx = ((i * 173 + t * (8 + (i % 3) * 4)) % (w + 60)) - 30;
+            const ly = h * (0.72 - ((t * 0.03 + i * 0.13) % 0.62));
+            const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 24);
+            lg.addColorStop(0, "rgba(255, 224, 150, 0.85)");
+            lg.addColorStop(0.4, "rgba(244, 114, 182, 0.28)");
+            lg.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = lg;
+            ctx.beginPath();
+            ctx.arc(lx, ly, 24, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        if (sc === "hearth") {
+          ctx.strokeStyle = "rgba(232, 190, 90, 0.25)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(0, h * 0.08);
+          ctx.quadraticCurveTo(w * 0.5, h * 0.16, w, h * 0.08);
+          ctx.stroke();
+          for (let i = 1; i < 16; i += 1) {
+            const u = i / 16;
+            const bx = u * w;
+            const by = (1 - u) * (1 - u) * h * 0.08 + 2 * (1 - u) * u * h * 0.16 + u * u * h * 0.08;
+            const pulse = 0.6 + 0.4 * Math.sin(t * 3 + i * 0.9);
+            const bglow = ctx.createRadialGradient(bx, by, 1, bx, by, 14);
+            bglow.addColorStop(0, `rgba(255, 232, 160, ${0.85 * pulse})`);
+            bglow.addColorStop(1, "rgba(255, 190, 80, 0)");
+            ctx.fillStyle = bglow;
+            ctx.beginPath();
+            ctx.arc(bx, by, 14, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
         ctx.restore();
       }
 
-      // Northern Aurora Borealis Curtains
+      // 3. Atmospheric Aurora / Warm Hearth Glow
       ctx.save();
       ctx.globalCompositeOperation = "screen";
       for (let band = 0; band < 2; band += 1) {
-        const yBase = h * (0.2 + band * 0.14);
+        const yBase = h * (0.22 + band * 0.15);
         const shift = Math.sin(t * (0.2 + band * 0.09) + band * 2.1) * w * 0.11;
         const grad = ctx.createRadialGradient(
           w * (0.36 + band * 0.28) + shift, yBase, 10,
@@ -563,19 +662,22 @@
         );
         if (isPhosphor) {
           grad.addColorStop(0, `rgba(62, 232, 132, ${0.14 * dimMul})`);
-          grad.addColorStop(1, "rgba(0,0,0,0)");
+        } else if (sc === "cabin" || sc === "hearth") {
+          grad.addColorStop(0, `rgba(245, 158, 66, ${0.13 * dimMul})`);
+        } else if (sc === "dusk") {
+          grad.addColorStop(0, `rgba(244, 114, 182, ${0.14 * dimMul})`);
+        } else if (sc === "city") {
+          grad.addColorStop(0, `rgba(96, 165, 250, ${0.11 * dimMul})`);
         } else if (band === 0) {
-          grad.addColorStop(0, `rgba(52, 211, 153, ${0.12 * dimMul})`);
+          grad.addColorStop(0, `rgba(52, 211, 153, ${0.13 * dimMul})`);
           grad.addColorStop(0.5, `rgba(56, 189, 248, ${0.05 * dimMul})`);
-          grad.addColorStop(1, "rgba(0,0,0,0)");
         } else {
           grad.addColorStop(0, `rgba(232, 190, 90, ${0.09 * dimMul})`);
-          grad.addColorStop(1, "rgba(0,0,0,0)");
         }
+        grad.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
       }
-
       const glow = ctx.createRadialGradient(w * 0.5, h * 0.56, 16, w * 0.5, h * 0.56, Math.min(w, h) * 0.42);
       glow.addColorStop(0, theme.swatch + (this.shaderMode === "dim" ? "14" : "20"));
       glow.addColorStop(1, "rgba(0,0,0,0)");
@@ -583,47 +685,152 @@
       ctx.fillRect(0, 0, w, h);
       ctx.restore();
 
-      // Distant Pine-Ridge Horizon & Curved Snow-Drift Hill (grounds the tree in space)
+      // 4. Midground Environment Architecture + Physically Planted Terrain & MIT SVG Props
       if (this.morph < 0.85) {
         ctx.save();
-        ctx.globalAlpha = (1 - this.morph) * (this.shaderMode === "dim" ? 0.55 : 0.92);
-        const ridgeY = h * 0.81;
+        ctx.globalAlpha = (1 - this.morph) * (this.shaderMode === "dim" ? 0.6 : 0.95);
+        const groundY = h * 0.82;
 
-        // Distant mountain / treeline silhouette
-        ctx.fillStyle = isPhosphor ? "#06190d" : "#09111d";
-        ctx.beginPath();
-        ctx.moveTo(0, h);
-        ctx.lineTo(0, ridgeY + 8);
-        const steps = 28;
-        for (let i = 0; i <= steps; i += 1) {
-          const px = (i / steps) * w;
-          const wave = Math.sin(i * 0.9) * 14 + Math.cos(i * 2.3) * 8;
-          ctx.lineTo(px, ridgeY + wave);
+        if (sc === "city") {
+          const bldgs = [
+            [0.02, 0.08, 0.22], [0.11, 0.07, 0.30], [0.19, 0.09, 0.18],
+            [0.72, 0.09, 0.25], [0.82, 0.07, 0.32], [0.90, 0.09, 0.20],
+          ];
+          bldgs.forEach(([bx, bw, bh], bi) => {
+            const x = bx * w, width = bw * w, height = bh * h, top = groundY - height + 40;
+            ctx.fillStyle = isPhosphor ? "#05190c" : "#0b1120";
+            ctx.fillRect(x, top, width, height + 80);
+            ctx.fillStyle = isPhosphor ? "rgba(134,239,172,0.5)" : "rgba(246, 200, 103, 0.55)";
+            for (let r = 0; r < 6; r += 1) {
+              for (let c = 0; c < 3; c += 1) {
+                if ((r + c + bi) % 2 === 0) {
+                  ctx.fillRect(x + 8 + c * (width * 0.28), top + 12 + r * 18, 6, 8);
+                }
+              }
+            }
+          });
         }
-        ctx.lineTo(w, h);
-        ctx.closePath();
-        ctx.fill();
 
-        // Foreground curved snow hill beneath trunk
-        const hillGrad = ctx.createLinearGradient(0, h * 0.83, 0, h);
-        hillGrad.addColorStop(0, isPhosphor ? "rgba(22, 68, 42, 0.55)" : "rgba(24, 34, 52, 0.72)");
-        hillGrad.addColorStop(1, isPhosphor ? "rgba(6, 20, 12, 0.96)" : "rgba(8, 11, 18, 0.98)");
+        if (sc === "forest" || sc === "aurora" || sc === "cabin" || sc === "lake") {
+          ctx.fillStyle = isPhosphor ? "#06190d" : sc === "cabin" ? "#120f17" : "#08121d";
+          ctx.beginPath();
+          ctx.moveTo(0, h);
+          ctx.lineTo(0, groundY + 4);
+          const steps = 32;
+          for (let i = 0; i <= steps; i += 1) {
+            const px = (i / steps) * w;
+            const spire = sc === "forest" && (i < 9 || i > 23) ? -Math.abs(Math.sin(i * 2.1)) * 46 : 0;
+            const wave = Math.sin(i * 0.9) * 12 + Math.cos(i * 2.3) * 7 + spire;
+            ctx.lineTo(px, groundY + wave);
+          }
+          ctx.lineTo(w, h);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        if (sc === "lake") {
+          const iceGrad = ctx.createLinearGradient(0, h * 0.79, 0, h);
+          iceGrad.addColorStop(0, "rgba(18, 42, 68, 0.85)");
+          iceGrad.addColorStop(0.5, "rgba(10, 24, 42, 0.94)");
+          iceGrad.addColorStop(1, "rgba(5, 11, 20, 0.99)");
+          ctx.fillStyle = iceGrad;
+          ctx.fillRect(0, h * 0.8, w, h * 0.2);
+
+          const refl = ctx.createRadialGradient(w * 0.5, h * 0.88, 6, w * 0.5, h * 0.88, w * 0.18);
+          refl.addColorStop(0, "rgba(126, 240, 180, 0.24)");
+          refl.addColorStop(0.5, "rgba(232, 190, 90, 0.14)");
+          refl.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = refl;
+          ctx.fillRect(w * 0.25, h * 0.8, w * 0.5, h * 0.2);
+        }
+
+        const hillGrad = ctx.createLinearGradient(0, h * 0.81, 0, h);
+        if (sc === "hearth") {
+          hillGrad.addColorStop(0, "rgba(44, 24, 18, 0.92)");
+          hillGrad.addColorStop(1, "rgba(16, 9, 7, 0.99)");
+        } else if (sc === "dusk") {
+          hillGrad.addColorStop(0, "rgba(48, 30, 52, 0.82)");
+          hillGrad.addColorStop(1, "rgba(16, 10, 20, 0.98)");
+        } else if (sc === "city") {
+          hillGrad.addColorStop(0, "rgba(22, 28, 42, 0.92)");
+          hillGrad.addColorStop(1, "rgba(9, 12, 18, 0.99)");
+        } else {
+          hillGrad.addColorStop(0, isPhosphor ? "rgba(24, 72, 44, 0.62)" : "rgba(28, 42, 64, 0.78)");
+          hillGrad.addColorStop(1, isPhosphor ? "rgba(6, 20, 12, 0.98)" : "rgba(8, 11, 18, 0.99)");
+        }
         ctx.fillStyle = hillGrad;
         ctx.beginPath();
         ctx.moveTo(0, h);
-        ctx.lineTo(0, h * 0.91);
-        ctx.quadraticCurveTo(w * 0.5, h * 0.78, w, h * 0.91);
+        ctx.lineTo(0, h * 0.89);
+        ctx.quadraticCurveTo(w * 0.5, h * 0.77, w, h * 0.89);
         ctx.lineTo(w, h);
         ctx.closePath();
         ctx.fill();
 
-        // Subtle rim highlight along snow crest
-        ctx.strokeStyle = isPhosphor ? "rgba(134, 239, 172, 0.22)" : "rgba(246, 242, 233, 0.14)";
+        ctx.strokeStyle = isPhosphor ? "rgba(134, 239, 172, 0.24)" : "rgba(246, 242, 233, 0.16)";
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(0, h * 0.91);
-        ctx.quadraticCurveTo(w * 0.5, h * 0.78, w, h * 0.91);
+        ctx.moveTo(0, h * 0.89);
+        ctx.quadraticCurveTo(w * 0.5, h * 0.77, w, h * 0.89);
         ctx.stroke();
+
+        // Physically Planted Tree Base: Contact Shadow + Snow Mound / Tree Skirt + MIT SVG Props
+        const baseX = w * 0.5;
+        const baseY = h * 0.825;
+        const shadow = ctx.createRadialGradient(baseX, baseY, 8, baseX, baseY, Math.min(w, h) * 0.16);
+        shadow.addColorStop(0, "rgba(0, 0, 0, 0.78)");
+        shadow.addColorStop(0.55, "rgba(0, 0, 0, 0.35)");
+        shadow.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = shadow;
+        ctx.beginPath();
+        ctx.ellipse(baseX, baseY, Math.min(w, h) * 0.16, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = sc === "hearth" ? "rgba(153, 27, 34, 0.65)" : "rgba(246, 242, 233, 0.14)";
+        ctx.beginPath();
+        ctx.ellipse(baseX, baseY - 2, 56, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const drawProp = (sprite, px, py, sz) => {
+          if (!sprite) return;
+          ctx.drawImage(sprite, px - sz / 2, py - sz / 2, sz, sz);
+        };
+        const giftSvg = this.svgSprites.get(4);
+        const snowmanSvg = this.svgSprites.get(10);
+        const houseSvg = this.propSprites.get("snowy-house");
+        const fireSvg = this.propSprites.get("fireplace");
+        const reindeerSvg = this.propSprites.get("reindeer");
+        const candleSvg = this.propSprites.get("candle");
+        const cocoaSvg = this.propSprites.get("hot-chocolate");
+
+        drawProp(giftSvg, baseX - 42, baseY - 8, 30);
+        drawProp(giftSvg, baseX + 40, baseY - 5, 25);
+
+        if (sc === "aurora" || sc === "lake") {
+          drawProp(snowmanSvg, baseX + 96, baseY + 2, 42);
+        } else if (sc === "cabin" || sc === "village") {
+          drawProp(houseSvg, w * 0.76, h * 0.81, 68);
+          drawProp(snowmanSvg, baseX + 94, baseY + 4, 38);
+          if (sc === "village") drawProp(houseSvg, w * 0.24, h * 0.81, 58);
+        } else if (sc === "forest") {
+          drawProp(reindeerSvg, baseX + 102, baseY + 2, 46);
+        } else if (sc === "hearth") {
+          drawProp(fireSvg, w * 0.76, h * 0.80, 74);
+          drawProp(candleSvg, baseX - 92, baseY + 2, 34);
+          drawProp(cocoaSvg, baseX + 86, baseY + 6, 30);
+        } else if (sc === "dusk") {
+          drawProp(candleSvg, baseX - 88, baseY + 4, 32);
+          drawProp(candleSvg, baseX + 88, baseY + 4, 32);
+        }
+
+        if (sc === "village") {
+          const gr = Math.min(w, h) * 0.44;
+          ctx.strokeStyle = "rgba(246, 242, 233, 0.22)";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(w * 0.5, h * 0.5, gr, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
       }
     }

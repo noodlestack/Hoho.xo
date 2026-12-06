@@ -217,7 +217,65 @@ ORNAMENT_COLORS: list[str] = [
 
 TREE_TOPPERS = ("star", "angel", "bow", "snowflake", "crown")
 TREE_SHAPES = ("classic", "spire", "wide", "layered")
-TREE_SCENERIES = ("night", "aurora", "cabin", "frost")
+TREE_SCENERIES = ("aurora", "cabin", "city", "forest", "village", "lake", "hearth", "dusk")
+
+ENVIRONMENTS: list[dict[str, str]] = [
+    {"id": "aurora", "label": "Arctic Aurora", "desc": "Full moon, northern lights & alpine ridge"},
+    {"id": "cabin", "label": "Timber Cabin", "desc": "Warm cottage windows & chimney smoke"},
+    {"id": "city", "label": "Midnight City", "desc": "Twinkling skyline & rooftop snowfall"},
+    {"id": "forest", "label": "Pine Forest", "desc": "Deep evergreen clearing & sleigh flyover"},
+    {"id": "village", "label": "Snowglobe", "desc": "Glass snowglobe rim & alpine chalets"},
+    {"id": "lake", "label": "Frozen Lake", "desc": "Mirror-ice reflection under the stars"},
+    {"id": "hearth", "label": "Cozy Hearth", "desc": "Candlelit fireplace & living-room glow"},
+    {"id": "dusk", "label": "Sakura Dusk", "desc": "Rose-amber twilight & floating lanterns"},
+]
+
+SPOTIFY_URL_RE = re.compile(
+    r"^https?://open\.spotify\.com/(?:intl-[a-z]{2}/)?(track|album|playlist)/([A-Za-z0-9]{10,40})"
+)
+
+SPOTIFY_PRESETS: list[dict[str, str]] = [
+    {
+        "title": "All I Want for Christmas Is You",
+        "artist": "Mariah Carey",
+        "url": "https://open.spotify.com/track/0bYg9bo50gSsH3LtXe2SQn",
+    },
+    {
+        "title": "Last Christmas",
+        "artist": "Wham!",
+        "url": "https://open.spotify.com/track/2FRnf9qhLbvw8fu4IBXx78",
+    },
+    {
+        "title": "Snowman",
+        "artist": "Sia",
+        "url": "https://open.spotify.com/track/7uoFMmxln0GPXQ0AcCBXRq",
+    },
+    {
+        "title": "Christmas Tree Farm",
+        "artist": "Taylor Swift",
+        "url": "https://open.spotify.com/track/2mvabkN1i2gLnGAPUVdwek",
+    },
+    {
+        "title": "Cozy Christmas Jazz",
+        "artist": "Holiday Instrumental Playlist",
+        "url": "https://open.spotify.com/playlist/37i9dQZF1DX6R7QUWePReA",
+    },
+]
+
+
+def parse_spotify_url(raw: Any) -> dict[str, str] | None:
+    if not isinstance(raw, str):
+        return None
+    m = SPOTIFY_URL_RE.match(raw.strip())
+    if not m:
+        return None
+    kind, sid = m.group(1), m.group(2)
+    return {
+        "kind": kind,
+        "id": sid,
+        "canonicalUrl": f"https://open.spotify.com/{kind}/{sid}",
+        "embedUrl": f"https://open.spotify.com/embed/{kind}/{sid}?utm_source=generator&theme=0",
+    }
 
 OWNER_PROMPT_PRESETS: list[str] = [
     "Paskong chika o confession — hang it on my tree.",
@@ -265,7 +323,9 @@ def default_tree_config(handle: str) -> dict[str, Any]:
         "themeId": "fairy",
         "topper": "star",
         "shape": "classic",
-        "scenery": "night",
+        "scenery": "aurora",
+        "spotifyUrl": "",
+        "spotifyTitle": "",
         "showSnow": True,
         "showGarland": True,
         "showOrnaments": True,
@@ -295,8 +355,23 @@ def sanitize_config_patch(patch: Any, base: dict[str, Any]) -> dict[str, Any]:
         out["topper"] = patch["topper"]
     if isinstance(patch.get("shape"), str) and patch["shape"] in TREE_SHAPES:
         out["shape"] = patch["shape"]
-    if isinstance(patch.get("scenery"), str) and patch["scenery"] in TREE_SCENERIES:
-        out["scenery"] = patch["scenery"]
+    if isinstance(patch.get("scenery"), str):
+        sc = patch["scenery"]
+        if sc in TREE_SCENERIES:
+            out["scenery"] = sc
+        elif sc in ("night", "frost"):
+            out["scenery"] = "aurora"
+    if "spotifyUrl" in patch:
+        raw_sp = str(patch.get("spotifyUrl") or "").strip()
+        if not raw_sp:
+            out["spotifyUrl"] = ""
+            out["spotifyTitle"] = ""
+        else:
+            parsed_sp = parse_spotify_url(raw_sp)
+            if parsed_sp:
+                out["spotifyUrl"] = parsed_sp["canonicalUrl"]
+    if isinstance(patch.get("spotifyTitle"), str):
+        out["spotifyTitle"] = patch["spotifyTitle"].strip()[:100]
     for bool_key in ("showSnow", "showGarland", "showOrnaments", "pauseInbox", "christmasLock"):
         if isinstance(patch.get(bool_key), bool):
             out[bool_key] = patch[bool_key]

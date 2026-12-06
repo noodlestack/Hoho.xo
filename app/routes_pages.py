@@ -11,9 +11,11 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from app.config import (
+    ENVIRONMENTS,
     ORNAMENT_COLORS,
     ORNAMENT_TYPES,
     OWNER_PROMPT_PRESETS,
+    SPOTIFY_PRESETS,
     TREE_THEMES,
     VISITOR_IDEA_PROMPTS,
     default_tree_config,
@@ -46,6 +48,8 @@ def _common_bootstrap(
         "handle": handle,
         "publicTree": public_tree,
         "themes": TREE_THEMES,
+        "environments": ENVIRONMENTS,
+        "spotifyPresets": SPOTIFY_PRESETS,
         "ornamentTypes": ORNAMENT_TYPES,
         "ornamentColors": ORNAMENT_COLORS,
         "ownerPrompts": OWNER_PROMPT_PRESETS,
@@ -119,23 +123,6 @@ async def visitor_tree_page(handle: str, request: Request) -> HTMLResponse:
             "ornament_types": ORNAMENT_TYPES,
             "days_to_christmas": _days_to_christmas(),
             "support_links": get_support_links(),
-        },
-    )
-
-
-@router.get("/architecture", response_class=HTMLResponse)
-async def architecture_page(request: Request) -> HTMLResponse:
-    origin = get_site_origin()
-    return templates.TemplateResponse(
-        request,
-        "architecture.html",
-        {
-            "title": "Architecture — Hoho.xo",
-            "description": "Interactive system diagram of Hoho.xo: WebGL2 PixelFX, Python 3.12 FastAPI, SSE live ornament drops, privacy boundary, and Upstash Redis.",
-            "canonical_url": f"{origin}/architecture",
-            "og_image": f"{origin}/opengraph-image",
-            "noindex": False,
-            "google_verification": "",
         },
     )
 

@@ -46,12 +46,17 @@
         <button type="button" id="btn-fire-toggle" class="pill-btn is-icon" aria-label="Toggle fireplace crackle" title="Fireplace hearth">
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12c2-2.96 0-7-1-8 0 3.038-1.773 4.741-3 6-1.226 1.26-2 3.24-2 5a6 6 0 1 0 12 0c0-1.532-1.056-3.94-2-5-1.786 3-2.791 3-4 2z"/></svg>
         </button>
-        <button type="button" id="btn-playlist-open" class="pill-btn is-icon" aria-label="Open playlist" title="Playlist">
-          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="14" y2="17"/></svg>
+        <button type="button" id="btn-playlist-open" class="pill-btn" aria-label="Open Spotify and music box" title="Spotify & Music Box">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 10.5c2.8-.8 5.8-.5 8 .8"/><path d="M8.8 13.5c2.2-.6 4.6-.4 6.4.6"/><path d="M9.6 16.3c1.6-.4 3.4-.3 4.8.4"/></svg>
+          <span class="hide-xs" id="spotify-pill-label">Spotify</span>
         </button>
         {% if mode == "visitor" %}
         <a href="/" class="pill-btn is-gold">Plant yours</a>
         {% else %}
+        <button type="button" id="btn-header-google" class="pill-btn" hidden aria-label="Continue with Google">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.5c-.2 1.2-1 2.3-2.1 3v2.5h3.4c2-1.8 3-4.5 3-7.3z"/><path fill="#34A853" d="M12 22c2.8 0 5.1-.9 6.8-2.5l-3.4-2.5c-.9.6-2.1 1-3.4 1-2.6 0-4.9-1.8-5.7-4.2H2.8v2.6C4.5 19.8 8 22 12 22z"/><path fill="#FBBC05" d="M6.3 13.8c-.2-.6-.3-1.2-.3-1.8s.1-1.2.3-1.8V7.6H2.8C2.1 9 1.8 10.5 1.8 12s.3 3 1 4.4l3.5-2.6z"/><path fill="#EA4335" d="M12 6c1.5 0 2.9.5 3.9 1.5l2.9-2.9C17.1 3 14.8 2 12 2 8 2 4.5 4.2 2.8 7.6l3.5 2.6C7.1 7.8 9.4 6 12 6z"/></svg>
+          <span class="hide-xs" id="header-google-label">Google</span>
+        </button>
         <button type="button" id="btn-landing-login" class="pill-btn">Log in</button>
         <a id="btn-visitor-preview" href="/" target="_blank" rel="noopener noreferrer" class="pill-btn" hidden>Visitor ↗</a>
         <button type="button" id="btn-mail-open" class="pill-btn is-gold" hidden>
@@ -76,12 +81,11 @@
             <button type="button" id="btn-hero-plant" class="btn btn-primary btn-hero">Plant your tree</button>
             <button type="button" id="btn-hero-demo" class="btn btn-ghost btn-hero-sec">Unwrap a demo letter</button>
           </div>
+          <div class="env-quick-bar" id="landing-env-bar" role="group" aria-label="Choose winter environment"></div>
           <p class="landing-hint">Drag to orbit · Tap the star for rockets · Click any ornament</p>
         </div>
         <div class="landing-footer-links">
           <span>noodlestack</span>
-          <span>·</span>
-          <a href="/architecture">Architecture</a>
           <span>·</span>
           <button type="button" class="link-btn" id="btn-landing-support">Support</button>
           <span>·</span>
@@ -105,6 +109,7 @@
       </div>
       <button type="button" id="btn-stage-qr" class="pill-btn">Tap tree for QR</button>
       <div class="stage-footer-right">
+        <button type="button" id="btn-env-cycle" class="pill-btn" title="Switch winter environment">World: <span id="env-cycle-label">Arctic Aurora</span></button>
         <button type="button" id="btn-explode" class="pill-btn" title="Burst and reassemble tree">Explode</button>
         <button type="button" id="btn-fireworks" class="pill-btn" title="Launch rocket fireworks">Fireworks</button>
       </div>
@@ -184,6 +189,9 @@
 
         <!-- Style Tab -->
         <div id="tab-style" class="tab-pane" hidden>
+          <p class="section-label">Planted environment (8 worlds)</p>
+          <div class="env-grid" id="env-grid"></div>
+
           <p class="section-label">Theme Palette</p>
           <div class="theme-grid" id="theme-grid"></div>
 
@@ -312,7 +320,6 @@
       <footer class="panel-footer">
         <span>noodlestack · Hoho.xo</span>
         <div class="panel-footer-links">
-          <a href="/architecture">Architecture</a>
           <button type="button" class="link-btn" id="btn-support-open">Support</button>
           <a href="/privacy">Privacy</a>
           <a href="/terms">Terms</a>
@@ -336,8 +343,13 @@
     </div>
 
     <button type="button" id="btn-google-signin" class="btn btn-google btn-full" hidden>
-      <span aria-hidden="true">G</span> Continue with Google (Owner recovery)
+      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.5c-.2 1.2-1 2.3-2.1 3v2.5h3.4c2-1.8 3-4.5 3-7.3z"/><path fill="#34A853" d="M12 22c2.8 0 5.1-.9 6.8-2.5l-3.4-2.5c-.9.6-2.1 1-3.4 1-2.6 0-4.9-1.8-5.7-4.2H2.8v2.6C4.5 19.8 8 22 12 22z"/><path fill="#FBBC05" d="M6.3 13.8c-.2-.6-.3-1.2-.3-1.8s.1-1.2.3-1.8V7.6H2.8C2.1 9 1.8 10.5 1.8 12s.3 3 1 4.4l3.5-2.6z"/><path fill="#EA4335" d="M12 6c1.5 0 2.9.5 3.9 1.5l2.9-2.9C17.1 3 14.8 2 12 2 8 2 4.5 4.2 2.8 7.6l3.5 2.6C7.1 7.8 9.4 6 12 6z"/></svg>
+      <span>Continue with Google</span>
     </button>
+
+    <div id="google-fast-banner" class="seal-banner" hidden>
+      <strong>Signed in with Google.</strong> Pick a <code>@handle</code> below to plant your tree in one click — no password required.
+    </div>
 
     <form id="auth-form" class="form-stack">
       <label class="field" id="field-display-name">
@@ -442,22 +454,71 @@
   </div>
 </div>
 
-<!-- Playlist Modal -->
+<!-- Spotify & Holiday Music Box Modal -->
 <div id="playlist-modal" class="modal-backdrop" hidden>
   <div class="modal-card modal-playlist" role="dialog" aria-modal="true" aria-labelledby="playlist-title">
     <div class="modal-head">
-      <h2 id="playlist-title">Holiday Music Box &amp; Hearth</h2>
+      <h2 id="playlist-title">Spotify &amp; Holiday Music</h2>
       <button type="button" class="icon-btn" data-close-modal="playlist-modal" aria-label="Close">✕</button>
     </div>
-    <div class="seg-tabs">
-      <button type="button" class="seg-tab" data-audio-mode="carillon" aria-selected="true">Warm Carillon</button>
-      <button type="button" class="seg-tab" data-audio-mode="musicbox" aria-selected="false">Music Box</button>
+
+    <div class="seg-tabs" role="tablist">
+      <button type="button" class="seg-tab" data-music-tab="spotify" aria-selected="true">Spotify Connect</button>
+      <button type="button" class="seg-tab" data-music-tab="carols" aria-selected="false">Music Box &amp; Hearth</button>
     </div>
-    <label class="toggle-row">
-      <span>Fireplace crackle (ambient hearth)</span>
-      <input type="checkbox" id="opt-fireplace" />
-    </label>
-    <div id="playlist-tracks" class="track-list"></div>
+
+    <div id="music-tab-spotify" class="form-stack">
+      <form id="spotify-import-form" class="spotify-import-row">
+        <input type="url" id="input-spotify-url" placeholder="Paste any Spotify track, album, or playlist link" required />
+        <button type="submit" id="btn-spotify-connect" class="btn btn-primary btn-sm">Import</button>
+      </form>
+      <p id="spotify-error" class="form-error" hidden></p>
+
+      <div id="spotify-embed-wrap" class="spotify-embed-wrap" hidden>
+        <div class="spotify-now-row">
+          <span class="mono-sub" id="spotify-now-title">Connected Spotify track</span>
+          <button type="button" id="btn-spotify-clear" class="btn btn-sm btn-ghost">Remove</button>
+        </div>
+        <iframe
+          id="spotify-iframe"
+          class="spotify-iframe"
+          title="Spotify holiday soundtrack player"
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          loading="lazy"
+        ></iframe>
+      </div>
+
+      <p class="section-label">1-click holiday tracks &amp; playlists</p>
+      <div id="spotify-presets-list" class="track-list"></div>
+    </div>
+
+    <div id="music-tab-carols" class="form-stack" hidden>
+      <div class="seg-tabs">
+        <button type="button" class="seg-tab" data-audio-mode="carillon" aria-selected="true">Warm Carillon</button>
+        <button type="button" class="seg-tab" data-audio-mode="musicbox" aria-selected="false">Music Box</button>
+      </div>
+      <label class="toggle-row">
+        <span>Fireplace crackle (ambient hearth)</span>
+        <input type="checkbox" id="opt-fireplace" />
+      </label>
+      <div id="playlist-tracks" class="track-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Interactive Google Account & Tree Switcher Modal -->
+<div id="google-account-modal" class="modal-backdrop" hidden>
+  <div class="modal-card modal-auth" role="dialog" aria-modal="true" aria-labelledby="google-account-title">
+    <div class="modal-head">
+      <h2 id="google-account-title">Google Account</h2>
+      <button type="button" class="icon-btn" data-close-modal="google-account-modal" aria-label="Close">✕</button>
+    </div>
+    <p class="lead" id="google-account-summary">Connected via zero-PII hashed subject ID. Switch between your trees or plant a new one.</p>
+    <div id="google-trees-list" class="track-list"></div>
+    <div class="btn-row">
+      <button type="button" id="btn-google-plant-new" class="btn btn-primary">Plant new tree</button>
+      <button type="button" id="btn-google-disconnect-modal" class="btn btn-ghost">Disconnect Google</button>
+    </div>
   </div>
 </div>
 

@@ -9,6 +9,7 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
@@ -17,6 +18,7 @@ from app.config import (
     ORNAMENT_TYPES,
     default_tree_config,
     parse_handle,
+    parse_spotify_url,
     sanitize_config_patch,
 )
 from app.moderation import classify_message
@@ -117,6 +119,46 @@ async def api_health() -> JSONResponse:
 async def api_qr(url: str = "https://hoho-xo.vercel.app") -> JSONResponse:
     return JSONResponse(
         generate_qr_matrix(url),
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
+@router.get("/api/spotify/oembed")
+async def api_spotify_oembed(url: str = "") -> JSONResponse:
+    parsed = parse_spotify_url(url)
+    if not parsed:
+        return JSONResponse(
+            {
+                "ok": False,
+                "error": "Paste a valid Spotify track, album, or playlist link (open.spotify.com/...).",
+            },
+            status_code=400,
+            headers={"Cache-Control": "no-store"},
+        )
+    title = f"Spotify {parsed['kind'].title()}"
+    thumbnail_url = ""
+    try:
+        async with httpx.AsyncClient(timeout=4.5) as client:
+            resp = await client.get(
+                "https://open.spotify.com/oembed",
+                params={"url": parsed["canonicalUrl"]},
+                headers={"User-Agent": "Hoho.xo/3.0"},
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                if isinstance(data.get("title"), str) and data["title"].strip():
+                    title = data["title"].strip()[:100]
+                if isinstance(data.get("thumbnail_url"), str):
+                    thumbnail_url = data["thumbnail_url"]
+    except Exception:
+        pass
+    return JSONResponse(
+        {
+            "ok": True,
+            **parsed,
+            "title": title,
+            "thumbnailUrl": thumbnail_url,
+        },
         headers={"Cache-Control": "public, max-age=300"},
     )
 

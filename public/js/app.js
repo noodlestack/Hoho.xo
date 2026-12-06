@@ -112,6 +112,7 @@
       state.mode === "studio" && !state.authenticated ? DEMO_LETTERS : state.ornaments;
     renderer.setState({
       themeId: state.config.themeId || "fairy",
+      scenery: state.config.scenery || "aurora",
       viewMode: state.viewMode,
       shaderMode: state.shaderMode,
       showSnow: state.config.showSnow !== false,
@@ -153,6 +154,165 @@
     if (mode === "nebula" && window.HohoAudio) window.HohoAudio.playCue("firework");
     syncRenderer();
   }
+
+  // ==================== 8 PLANTED ENVIRONMENTS ====================
+  const ENVS = BOOT.environments || [
+    { id: "aurora", label: "Arctic Aurora" },
+    { id: "cabin", label: "Timber Cabin" },
+    { id: "city", label: "Midnight City" },
+    { id: "forest", label: "Pine Forest" },
+    { id: "village", label: "Snowglobe" },
+    { id: "lake", label: "Frozen Lake" },
+    { id: "hearth", label: "Cozy Hearth" },
+    { id: "dusk", label: "Sakura Dusk" },
+  ];
+
+  function setScenery(envId, persist) {
+    const found = ENVS.find((e) => e.id === envId) || ENVS[0];
+    state.config.scenery = found.id;
+    document.querySelectorAll("[data-env-id]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.envId === found.id));
+    });
+    if ($("env-cycle-label")) $("env-cycle-label").textContent = found.label;
+    syncRenderer();
+    if (persist && state.authenticated && state.handle) {
+      patchTreeConfig({ scenery: found.id });
+    }
+  }
+
+  function initEnvironmentControls() {
+    const landingBar = $("landing-env-bar");
+    const studioGrid = $("env-grid");
+    ENVS.forEach((env) => {
+      if (landingBar) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "env-chip";
+        b.dataset.envId = env.id;
+        b.setAttribute("aria-pressed", String((state.config.scenery || "aurora") === env.id));
+        b.textContent = env.label;
+        b.addEventListener("click", () => setScenery(env.id, false));
+        landingBar.appendChild(b);
+      }
+      if (studioGrid) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "mini-pill";
+        b.dataset.envId = env.id;
+        b.setAttribute("aria-pressed", String((state.config.scenery || "aurora") === env.id));
+        b.textContent = env.label;
+        b.addEventListener("click", () => setScenery(env.id, true));
+        studioGrid.appendChild(b);
+      }
+    });
+    const cyc = $("btn-env-cycle");
+    if (cyc) {
+      cyc.addEventListener("click", () => {
+        const idx = Math.max(0, ENVS.findIndex((e) => e.id === (state.config.scenery || "aurora")));
+        const next = ENVS[(idx + 1) % ENVS.length];
+        setScenery(next.id, state.authenticated);
+        showToast(`Environment: ${next.label}`);
+      });
+    }
+    setScenery(state.config.scenery || "aurora", false);
+  }
+  initEnvironmentControls();
+
+  // ==================== SPOTIFY CONNECT & IMPORT ====================
+  function renderSpotifyEmbed(embedUrl, title) {
+    const wrap = $("spotify-embed-wrap");
+    const iframe = $("spotify-iframe");
+    const lbl = $("spotify-now-title");
+    const pill = $("spotify-pill-label");
+    if (!embedUrl) {
+      if (wrap) wrap.hidden = true;
+      if (iframe) iframe.src = "about:blank";
+      if (pill) pill.textContent = "Spotify";
+      return;
+    }
+    if (iframe) iframe.src = embedUrl;
+    if (lbl) lbl.textContent = title || "Connected Spotify track";
+    if (wrap) wrap.hidden = false;
+    if (pill) pill.textContent = title ? (title.length > 18 ? title.slice(0, 17) + "…" : title) : "Spotify";
+  }
+
+  async function importSpotifyUrl(rawUrl, persist) {
+    const err = $("spotify-error");
+    if (err) err.hidden = true;
+    try {
+      const res = await fetch(`/api/spotify/oembed?url=${encodeURIComponent(rawUrl)}`);
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        if (err) {
+          err.textContent = data.error || "Paste a valid open.spotify.com track, album, or playlist link.";
+          err.hidden = false;
+        }
+        return false;
+      }
+      renderSpotifyEmbed(data.embedUrl, data.title);
+      if ($("input-spotify-url")) $("input-spotify-url").value = data.canonicalUrl;
+      if (persist && state.authenticated && state.handle) {
+        await patchTreeConfig({ spotifyUrl: data.canonicalUrl, spotifyTitle: data.title });
+      }
+      showToast(`Connected Spotify: ${data.title}`);
+      return true;
+    } catch (_) {
+      if (err) {
+        err.textContent = "Could not load Spotify track right now.";
+        err.hidden = false;
+      }
+      return false;
+    }
+  }
+
+  function initSpotifyControls() {
+    document.querySelectorAll("[data-music-tab]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const t = b.dataset.musicTab;
+        document.querySelectorAll("[data-music-tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+        if ($("music-tab-spotify")) $("music-tab-spotify").hidden = t !== "spotify";
+        if ($("music-tab-carols")) $("music-tab-carols").hidden = t !== "carols";
+      });
+    });
+
+    const spForm = $("spotify-import-form");
+    if (spForm) {
+      spForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const url = ($("input-spotify-url").value || "").trim();
+        if (!url) return;
+        await importSpotifyUrl(url, true);
+      });
+    }
+
+    if ($("btn-spotify-clear")) {
+      $("btn-spotify-clear").addEventListener("click", async () => {
+        renderSpotifyEmbed("", "");
+        if ($("input-spotify-url")) $("input-spotify-url").value = "";
+        if (state.authenticated && state.handle) {
+          await patchTreeConfig({ spotifyUrl: "", spotifyTitle: "" });
+        }
+        showToast("Spotify track removed.");
+      });
+    }
+
+    const presetsList = $("spotify-presets-list");
+    if (presetsList) {
+      (BOOT.spotifyPresets || []).forEach((p) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "mail-row";
+        btn.innerHTML = `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M8 10.5c2.8-.8 5.8-.5 8 .8"/><path d="M8.8 13.5c2.2-.6 4.6-.4 6.4.6"/></svg><div><p class="mail-preview"><strong>${p.title}</strong></p><p class="mail-sub">${p.artist}</p></div>`;
+        btn.addEventListener("click", () => importSpotifyUrl(p.url, true));
+        presetsList.appendChild(btn);
+      });
+    }
+
+    if (state.config.spotifyUrl) {
+      importSpotifyUrl(state.config.spotifyUrl, false);
+    }
+  }
+  initSpotifyControls();
 
   // Real-Time Live Ornament Drops via FastAPI SSE
   function connectLiveStream(handle) {
@@ -435,15 +595,31 @@
         const btn = $("btn-auth-submit");
         btn.disabled = true;
         try {
-          const res = await fetch("/api/trees", {
+          // 1-Click Passwordless Google Claim when already verified via Google OAuth
+          const useGoogleFastClaim = Boolean(state.oauthSession && state.authTab === "register" && !password);
+          const endpoint = useGoogleFastClaim ? "/api/auth/oauth-trees" : "/api/trees";
+          const payload = useGoogleFastClaim
+            ? {
+                action: "claim",
+                handle,
+                config: {
+                  ...(displayName ? { displayName } : {}),
+                  scenery: state.config.scenery || "aurora",
+                },
+              }
+            : {
+                mode: state.authTab,
+                handle,
+                password,
+                config:
+                  state.authTab === "register"
+                    ? { ...(displayName ? { displayName } : {}), scenery: state.config.scenery || "aurora" }
+                    : undefined,
+              };
+          const res = await fetch(endpoint, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              mode: state.authTab,
-              handle,
-              password,
-              config: state.authTab === "register" && displayName ? { displayName } : undefined,
-            }),
+            body: JSON.stringify(payload),
           });
           const data = await res.json();
           if (!res.ok || !data.ok) {
@@ -453,8 +629,8 @@
           }
           $("auth-modal").hidden = true;
           enterAuthenticatedStudio(data);
-          showToast(data.created ? "✦ Your 3D holiday tree is planted!" : `Welcome back, @${data.handle}!`);
-          renderer.launchFirework(renderer.cssW * 0.5, renderer.cssH * 0.3, "#F6C867", 44);
+          showToast(data.created ? "Your 3D holiday tree is planted!" : `Welcome back, @${data.handle}`);
+          renderer.launchRocketFirework(renderer.cssW * 0.5, renderer.cssH * 0.25);
         } catch (_) {
           errEl.textContent = "Network error. Please try again.";
           errEl.hidden = false;
@@ -697,6 +873,8 @@
       $("btn-visitor-preview").href = `/t/${state.handle}`;
     }
 
+    setScenery(state.config.scenery || "aurora", false);
+    if (state.config.spotifyUrl) importSpotifyUrl(state.config.spotifyUrl, false);
     updateStudioUI();
     refreshQrMatrix();
     syncRenderer();
@@ -778,64 +956,143 @@
     });
   }
 
-  async function hydrateOwnerSession() {
-    try {
-      const stRes = await fetch("/api/auth/oauth-status");
-      if (stRes.ok) {
-        const st = await stRes.json();
-        state.googleEnabled = Boolean(st.googleEnabled);
-        state.oauthSession = st.oauthSession || null;
-        if ($("btn-google-signin")) $("btn-google-signin").hidden = !state.googleEnabled;
+    // Interactive Google Account Header Pill & Tree Switcher Modal
+    function updateGoogleHeaderUI() {
+      const hBtn = $("btn-header-google");
+      const hLbl = $("header-google-label");
+      if (!hBtn) return;
+      hBtn.hidden = !state.googleEnabled;
+      if (state.oauthSession) {
+        hBtn.classList.add("is-playing");
+        const count = (state.oauthSession.linkedHandles || []).length;
+        if (hLbl) hLbl.textContent = count ? `Google (${count})` : "Google Connected";
+      } else {
+        hBtn.classList.remove("is-playing");
+        if (hLbl) hLbl.textContent = "Google";
       }
-    } catch (_) {}
-
-    const params = new URLSearchParams(window.location.search);
-    const linkTarget = params.get("link");
-    if (linkTarget && state.oauthSession) {
-      await fetch(`/api/trees/${encodeURIComponent(linkTarget)}/oauth`, { method: "POST" }).catch(() => {});
-      window.history.replaceState({}, "", "/");
     }
 
-    const lastHandle = (() => { try { return localStorage.getItem("hoho_last_handle") || ""; } catch (_) { return ""; } })();
-    if (lastHandle) {
+    function openGoogleAccountModal() {
+      if (!state.oauthSession) {
+        window.location.href = "/api/auth/google/start?callbackURL=/";
+        return;
+      }
+      const list = $("google-trees-list");
+      const handles = state.oauthSession.linkedHandles || [];
+      if (list) {
+        list.innerHTML = "";
+        if (!handles.length) {
+          list.innerHTML = `<p class="lead">No trees linked to this Google account yet. Plant your first tree in one click below.</p>`;
+        } else {
+          handles.forEach((h) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "mail-row" + (h === state.handle ? " is-unread" : "");
+            btn.innerHTML = `<span>✦</span><div><p class="mail-preview"><strong>@${h}</strong></p><p class="mail-sub">${h === state.handle ? "Active tree" : "Click to switch & open"}</p></div>`;
+            btn.addEventListener("click", async () => {
+              const r = await fetch("/api/auth/oauth-trees", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "unlock", handle: h }),
+              });
+              const d = await r.json();
+              if (r.ok && d.ok) {
+                $("google-account-modal").hidden = true;
+                enterAuthenticatedStudio(d);
+                showToast(`Switched to @${h}`);
+              }
+            });
+            list.appendChild(btn);
+          });
+        }
+      }
+      if ($("btn-google-disconnect-modal")) {
+        $("btn-google-disconnect-modal").hidden = !state.authenticated || !state.linkedProviders.includes("google");
+      }
+      $("google-account-modal").hidden = false;
+    }
+
+    if ($("btn-header-google")) $("btn-header-google").addEventListener("click", openGoogleAccountModal);
+    if ($("btn-google-plant-new")) {
+      $("btn-google-plant-new").addEventListener("click", () => {
+        $("google-account-modal").hidden = true;
+        openAuthModal("register");
+        if ($("google-fast-banner")) $("google-fast-banner").hidden = false;
+        if ($("input-password")) $("input-password").required = false;
+      });
+    }
+    if ($("btn-google-disconnect-modal")) {
+      $("btn-google-disconnect-modal").addEventListener("click", () => {
+        $("google-account-modal").hidden = true;
+        if ($("btn-unlink-google")) $("btn-unlink-google").click();
+      });
+    }
+
+    async function hydrateOwnerSession() {
       try {
-        const res = await fetch("/api/trees", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mode: "session", handle: lastHandle }),
-        });
-        const data = await res.json();
-        if (res.ok && data.ok && data.authenticated) {
-          enterAuthenticatedStudio(data);
-          return;
+        const stRes = await fetch("/api/auth/oauth-status");
+        if (stRes.ok) {
+          const st = await stRes.json();
+          state.googleEnabled = Boolean(st.googleEnabled);
+          state.oauthSession = st.oauthSession || null;
+          if ($("btn-google-signin")) $("btn-google-signin").hidden = !state.googleEnabled || Boolean(state.oauthSession);
+          updateGoogleHeaderUI();
         }
       } catch (_) {}
-    }
 
-    if (state.oauthSession) {
-      try {
-        const rec = await fetch("/api/auth/oauth-trees", { method: "POST" });
-        const d = await rec.json();
-        if (rec.ok && d.ok && d.trees && d.trees.length) {
-          const first = d.trees[0];
+      const params = new URLSearchParams(window.location.search);
+      const linkTarget = params.get("link");
+      if (linkTarget && state.oauthSession) {
+        await fetch(`/api/trees/${encodeURIComponent(linkTarget)}/oauth`, { method: "POST" }).catch(() => {});
+        window.history.replaceState({}, "", "/");
+      }
+
+      const lastHandle = (() => { try { return localStorage.getItem("hoho_last_handle") || ""; } catch (_) { return ""; } })();
+      if (lastHandle) {
+        try {
           const res = await fetch("/api/trees", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ mode: "session", handle: first.handle }),
+            body: JSON.stringify({ mode: "session", handle: lastHandle }),
           });
-          const sd = await res.json();
-          if (sd.ok && sd.authenticated) {
-            enterAuthenticatedStudio(sd);
-            showToast(`Recovered @${first.handle} via Google Sign-In!`);
+          const data = await res.json();
+          if (res.ok && data.ok && data.authenticated) {
+            enterAuthenticatedStudio(data);
             return;
           }
-        }
-      } catch (_) {}
-    }
+        } catch (_) {}
+      }
 
-    refreshQrMatrix();
-    syncRenderer();
-  }
+      if (state.oauthSession) {
+        const linked = state.oauthSession.linkedHandles || [];
+        if (linked.length === 1) {
+          try {
+            const rec = await fetch("/api/auth/oauth-trees", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "unlock", handle: linked[0] }),
+            });
+            const d = await rec.json();
+            if (rec.ok && d.ok) {
+              enterAuthenticatedStudio(d);
+              showToast(`Welcome back, @${linked[0]} (Google)`);
+              return;
+            }
+          } catch (_) {}
+        } else if (linked.length > 1) {
+          openGoogleAccountModal();
+        } else {
+          // Signed in with Google, 0 trees yet -> prompt 1-click passwordless claim!
+          openAuthModal("register");
+          if ($("google-fast-banner")) $("google-fast-banner").hidden = false;
+          if ($("input-password")) $("input-password").required = false;
+          if ($("label-password")) $("label-password").textContent = "Backup password (optional with Google)";
+        }
+      }
+
+      refreshQrMatrix();
+      syncRenderer();
+    }
 
   // ==================== VISITOR MODE (/t/{handle}) ====================
   if (state.mode === "visitor") {

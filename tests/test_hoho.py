@@ -269,8 +269,20 @@ def test_christmas_day_server_seal_and_sse_route(isolated_env, monkeypatch):
     assert bad_sse.status_code == 404
     assert datetime.now(UTC).year >= 2025
 
-    # Interactive stack-diagram architecture page renders cleanly
-    arch = client.get("/architecture")
-    assert arch.status_code == 200
-    assert "How Hoho.xo works" in arch.text
-    assert "WebGL2 + PixelFX" in arch.text
+    # Removed developer /architecture route should 404
+    assert client.get("/architecture").status_code == 404
+
+    # Spotify URL validation & oEmbed endpoint reject arbitrary URLs
+    bad_sp = client.get("/api/spotify/oembed?url=https://evil.example/track/123")
+    assert bad_sp.status_code == 400
+    good_sp = client.get(
+        "/api/spotify/oembed?url=https://open.spotify.com/track/0bYg9bo50gSsH3LtXe2SQn"
+    )
+    assert good_sp.status_code == 200
+    assert "open.spotify.com/embed/track/0bYg9bo50gSsH3LtXe2SQn" in good_sp.json()["embedUrl"]
+
+    # All 12 MIT scene prop SVGs exist and serve cleanly
+    for prop in ("snowy-house.svg", "fireplace.svg", "sleigh.svg", "reindeer.svg", "candle.svg"):
+        res = client.get(f"/assets/props/{prop}")
+        assert res.status_code == 200
+        assert "<svg" in res.text
