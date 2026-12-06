@@ -30,7 +30,7 @@
         </div>
 
         <div class="shader-tabs" role="group" aria-label="Visual shader mode">
-          <button type="button" class="shader-tab" data-shader="ascii" aria-pressed="true" title="Lit 3D ASCII">ASCII</button>
+          <button type="button" class="shader-tab" data-shader="ascii" aria-pressed="true" title="16-bit Pixel Tree">Pixel</button>
           <button type="button" class="shader-tab" data-shader="bayer" aria-pressed="false" title="4x4 Bayer Ordered Dither">Bayer</button>
           <button type="button" class="shader-tab" data-shader="phosphor" aria-pressed="false" title="CRT Phosphor Scanlines">CRT</button>
           <button type="button" class="shader-tab" data-shader="nebula" aria-pressed="false" title="3D Starlight Nebula">Nebula</button>
@@ -518,33 +518,36 @@
           </defs>
           <!-- Soft ground shadow -->
           <ellipse cx="180" cy="256" rx="134" ry="8" fill="rgba(0,0,0,0.45)" />
-          <!-- Envelope back body -->
+          <!-- LAYER 1: Envelope back body -->
           <rect x="30" y="96" width="300" height="156" rx="14" fill="url(#envBackGrad)" stroke="#e8be5a" stroke-opacity="0.38" stroke-width="1.5" />
-          <!-- Festive inner liner visible once flap opens -->
-          <path d="M40 104 H320 L180 184 Z" fill="#203028" stroke="#e8be5a" stroke-opacity="0.22" stroke-width="1" />
-          <!-- Animated Top Flap (folds smoothly open via 2D scaleY around crease y=96 — zero clipping!) -->
-          <g class="svg-env-flap">
-            <path d="M32 98 Q32 96 36 96 H324 Q328 96 328 98 L180 186 Z" fill="url(#envFlapGrad)" stroke="#e8be5a" stroke-opacity="0.45" stroke-width="1.5" stroke-linejoin="round" />
+          <!-- LAYER 2: Back Open Flap (unfolds UPWARD BEHIND the sliding letter once seal breaks!) -->
+          <g class="svg-env-flap-open">
+            <path d="M32 96 H328 L180 12 Z" fill="#1b3024" stroke="#e8be5a" stroke-opacity="0.45" stroke-width="1.5" stroke-linejoin="round" />
+            <path d="M46 94 H314 L180 22 Z" fill="#243d2e" opacity="0.85" />
           </g>
-          <!-- Sliding Cream Stationery Letter Card tucked inside envelope -->
+          <!-- LAYER 3: Sliding Cream Stationery Letter Card (completely tucked inside when closed; rises IN FRONT of open back flap!) -->
           <g clip-path="url(#envInnerClip)">
             <g class="svg-env-letter">
-              <rect x="48" y="108" width="264" height="136" rx="10" fill="#faf5eb" stroke="#e2d5be" stroke-width="1.5" />
-              <rect x="48" y="108" width="264" height="6" rx="3" fill="#c53b41" />
-              <circle cx="180" cy="124" r="4" fill="#18202c" stroke="#d4a644" stroke-width="2" />
-              <line x1="76" y1="146" x2="220" y2="146" stroke="#b8ab96" stroke-width="2" stroke-linecap="round" />
-              <line x1="76" y1="162" x2="274" y2="162" stroke="#d4c7b0" stroke-width="2" stroke-linecap="round" />
-              <line x1="76" y1="176" x2="254" y2="176" stroke="#d4c7b0" stroke-width="2" stroke-linecap="round" />
+              <rect x="48" y="114" width="264" height="132" rx="10" fill="#faf5eb" stroke="#e2d5be" stroke-width="1.5" />
+              <rect x="48" y="114" width="264" height="6" rx="3" fill="#c53b41" />
+              <circle cx="180" cy="130" r="4" fill="#18202c" stroke="#d4a644" stroke-width="2" />
+              <line x1="76" y1="152" x2="220" y2="152" stroke="#b8ab96" stroke-width="2" stroke-linecap="round" />
+              <line x1="76" y1="168" x2="274" y2="168" stroke="#d4c7b0" stroke-width="2" stroke-linecap="round" />
+              <line x1="76" y1="182" x2="254" y2="182" stroke="#d4c7b0" stroke-width="2" stroke-linecap="round" />
             </g>
           </g>
-          <!-- Front Beveled Pocket (sits cleanly IN FRONT of sliding letter so letter emerges from inside) -->
-          <path d="M30 104 L144 176 Q180 198 216 176 L330 104 V238 Q330 252 316 252 H44 Q30 252 30 238 Z" fill="url(#envFrontGrad)" stroke="#e8be5a" stroke-opacity="0.32" stroke-width="1.5" stroke-linejoin="round" />
+          <!-- LAYER 4: Front Beveled Pocket (sits cleanly IN FRONT of the lower half of the sliding letter) -->
+          <path d="M30 104 L144 176 Q180 198 216 176 L330 104 V238 Q330 252 316 252 H44 Q30 252 30 238 Z" fill="url(#envFrontGrad)" stroke="#e8be5a" stroke-opacity="0.34" stroke-width="1.5" stroke-linejoin="round" />
           <path d="M36 248 L156 172 M324 248 L204 172" stroke="#e8be5a" stroke-opacity="0.16" stroke-width="1.2" />
-          <!-- Stamped Crimson & Gold Wax Seal -->
+          <!-- LAYER 5: Front Closed Top Flap (painted ON TOP of letter & pocket when sealed — folds up & hands off to open back flap!) -->
+          <g class="svg-env-flap-closed">
+            <path d="M32 98 Q32 96 36 96 H324 Q328 96 328 98 L180 186 Z" fill="url(#envFlapGrad)" stroke="#e8be5a" stroke-opacity="0.48" stroke-width="1.5" stroke-linejoin="round" />
+          </g>
+          <!-- LAYER 6: Stamped Crimson & Gold Wax Seal -->
           <g class="svg-env-seal">
-            <circle cx="180" cy="174" r="24" fill="url(#waxGrad)" stroke="#f5c451" stroke-width="2.2" />
-            <circle cx="180" cy="174" r="18" fill="none" stroke="#fde68a" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="2 2" />
-            <text id="wax-seal" x="180" y="176" text-anchor="middle" dominant-baseline="central" fill="#fde68a" font-size="18" font-weight="700">✦</text>
+            <circle cx="180" cy="176" r="24" fill="url(#waxGrad)" stroke="#f5c451" stroke-width="2.2" />
+            <circle cx="180" cy="176" r="18" fill="none" stroke="#fde68a" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="2 2" />
+            <text id="wax-seal" x="180" y="178" text-anchor="middle" dominant-baseline="central" fill="#fde68a" font-size="18" font-weight="700">✦</text>
           </g>
           <!-- Golden Sparkle Burst on Seal Break -->
           <g class="svg-env-sparkles" fill="#fde68a">

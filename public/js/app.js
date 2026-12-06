@@ -747,11 +747,22 @@
     if (muteBtn) muteBtn.addEventListener("click", () => { if (window.HohoAudio.toggleMute) { window.HohoAudio.toggleMute(); savePrefs({ muted: muteBtn.getAttribute("aria-pressed") === "true" }); } });
     if (volSlider) volSlider.addEventListener("input", (e) => { const v = parseFloat(e.target.value); if (window.HohoAudio.setVolume) window.HohoAudio.setVolume(v); savePrefs({ volume: v }); });
 
-    if (musicBtn) musicBtn.addEventListener("click", () => window.HohoAudio.toggle());
+    if (musicBtn) {
+      musicBtn.addEventListener("click", () => {
+        window.HohoAudio.toggle();
+        if (renderer.sayMochi && musicBtn.classList.contains("is-playing")) {
+          renderer.sayMochi("*bobs head to the holiday carols* ♪", 3.6);
+        }
+      });
+    }
     if (fireBtn) {
       fireBtn.addEventListener("click", () => {
         window.HohoAudio.toggleFireplace();
-        showToast(fireBtn.classList.contains("is-playing") ? "Cozy hearth glow & crackle on" : "Hearth off");
+        const isOn = fireBtn.classList.contains("is-playing");
+        if (renderer.sayMochi && isOn) {
+          renderer.sayMochi("ooooh cozy hearth fire! *purrs*", 3.6);
+        }
+        showToast(isOn ? "Cozy hearth glow & crackle on" : "Hearth off");
       });
     }
     if (optFire) optFire.addEventListener("change", () => window.HohoAudio.toggleFireplace());
@@ -911,7 +922,7 @@
           }
           paper.hidden = false;
           actions.hidden = isDemo;
-        }, 760);
+        }, 860);
       };
       env3d.onclick = unfold;
       env3d.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); unfold(); } };

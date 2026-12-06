@@ -809,25 +809,32 @@ canvas.tree-canvas {
   overflow: visible;
   display: block;
 }
-.svg-env-flap {
+.svg-env-flap-closed {
   transform-box: view-box;
   transform-origin: 180px 96px;
-  transition: transform 420ms var(--ease-out) 140ms;
+  transition: transform 220ms ease-in 120ms, opacity 1ms linear 340ms;
+}
+.svg-env-flap-open {
+  transform-box: view-box;
+  transform-origin: 180px 96px;
+  transform: scaleY(0);
+  opacity: 0;
+  transition: transform 240ms var(--ease-out) 330ms, opacity 1ms linear 330ms;
 }
 .svg-env-letter {
-  transition: transform 440ms var(--ease-out) 340ms;
+  transition: transform 420ms var(--ease-out) 420ms;
 }
 .svg-env-seal {
   transform-box: fill-box;
   transform-origin: center;
-  transition: transform 220ms var(--ease-out), opacity 200ms ease-out;
+  transition: transform 200ms var(--ease-out), opacity 180ms ease-out;
 }
 .svg-env-sparkles {
   opacity: 0;
   transform-box: fill-box;
   transform-origin: center;
   transform: scale(0.5);
-  transition: transform 340ms var(--ease-out), opacity 260ms ease-out;
+  transition: transform 320ms var(--ease-out), opacity 240ms ease-out;
 }
 .envelope-svg-wrap.is-open .svg-env-seal {
   transform: scale(1.38);
@@ -837,11 +844,16 @@ canvas.tree-canvas {
   opacity: 1;
   transform: scale(1.25);
 }
-.envelope-svg-wrap.is-open .svg-env-flap {
-  transform: scaleY(-0.92);
+.envelope-svg-wrap.is-open .svg-env-flap-closed {
+  transform: scaleY(0);
+  opacity: 0;
+}
+.envelope-svg-wrap.is-open .svg-env-flap-open {
+  transform: scaleY(1);
+  opacity: 1;
 }
 .envelope-svg-wrap.is-open .svg-env-letter {
-  transform: translateY(-76px);
+  transform: translateY(-86px);
 }
 .env-hint { margin: 0; font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent); text-align: center; }
 

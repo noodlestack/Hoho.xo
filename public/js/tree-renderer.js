@@ -397,18 +397,88 @@
     return { sit, blink, walk1, walk2, drink1, drink2, bowlEmpty, bowlFull };
   }
 
+  // Handcrafted 16-bit Top-Down Pixel Evergreen Wreath Sprite (96x96) for Top View
+  function buildPixelTreeTopSprite(theme, isPhosphor) {
+    const S = 96;
+    const c = document.createElement("canvas");
+    c.width = S;
+    c.height = S;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    const cx = 48, cy = 48;
+    const outline = isPhosphor ? "#031208" : "#0a1813";
+    const dark = isPhosphor ? "#052612" : (theme.foliage[0] || "#143d2b");
+    const mid = isPhosphor ? "#0d4d24" : (theme.foliage[1] || "#216144");
+    const bright = isPhosphor ? "#1f8543" : (theme.foliage[2] || "#378f65");
+    const hi = isPhosphor ? "#68e896" : (theme.foliage[3] || "#76e0a8");
+    const snow = isPhosphor ? "#bbf7d0" : "#e6f2fa";
+    const starCol = isPhosphor ? "#86efac" : (theme.star || "#ffe082");
+
+    const rings = [
+      { r: 42, lobes: 14, base: dark, edge: mid },
+      { r: 33, lobes: 12, base: mid, edge: bright },
+      { r: 24, lobes: 10, base: bright, edge: hi },
+      { r: 15, lobes: 8, base: mid, edge: hi },
+      { r: 8, lobes: 6, base: bright, edge: hi },
+    ];
+    for (let y = 0; y < S; y += 1) {
+      for (let x = 0; x < S; x += 1) {
+        const dx = x - cx, dy = y - cy;
+        const d = Math.hypot(dx, dy);
+        const ang = Math.atan2(dy, dx);
+        for (let ri = rings.length - 1; ri >= 0; ri -= 1) {
+          const ring = rings[ri];
+          const maxR = ring.r + Math.sin(ang * ring.lobes + ri * 0.9) * 3.2;
+          if (d <= maxR) {
+            if (d > maxR - 1.4) {
+              g.fillStyle = outline;
+            } else if (d > maxR - 3.2 && Math.sin(ang * ring.lobes * 0.5) > 0.35) {
+              g.fillStyle = snow;
+            } else {
+              const lit = dx * -0.7 + dy * -0.7 > 0;
+              const dither = ((x + y) & 1) === 0;
+              g.fillStyle = lit ? (dither ? ring.edge : ring.base) : (dither ? ring.base : dark);
+            }
+            g.fillRect(x, y, 1, 1);
+            break;
+          }
+        }
+      }
+    }
+    // Pixel golden star topper right in center
+    g.fillStyle = starCol;
+    g.fillRect(cx - 1, cy - 6, 3, 13);
+    g.fillRect(cx - 6, cy - 1, 13, 3);
+    g.fillRect(cx - 3, cy - 3, 7, 7);
+    g.fillStyle = "#fff9e0";
+    g.fillRect(cx - 1, cy - 1, 3, 3);
+    return c;
+  }
+
   function createGlyphAtlasCanvas() {
     const cell = 32;
     const c = document.createElement("canvas");
     c.width = cell * ATLAS_GLYPHS.length;
     c.height = cell;
     const ctx = c.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = "#ffffff";
-    ctx.font = '600 22px "JetBrains Mono", ui-monospace, monospace';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
+    // Pure crisp square pixel-voxel tiles + pixel star sparkles (no messy ASCII letter static!)
     for (let i = 0; i < ATLAS_GLYPHS.length; i += 1) {
-      ctx.fillText(ATLAS_GLYPHS[i], i * cell + cell / 2, cell / 2 + 1);
+      const x0 = i * cell;
+      if (i === 12) {
+        // Crisp 16-bit pixel starlight sparkle for fairy lights
+        ctx.fillRect(x0 + 13, 5, 6, 22);
+        ctx.fillRect(x0 + 5, 13, 22, 6);
+        ctx.fillRect(x0 + 10, 10, 12, 12);
+      } else if (i === 10) {
+        // Crisp pixel garland bead
+        ctx.fillRect(x0 + 9, 9, 14, 14);
+      } else {
+        // Crisp solid square pixel block
+        const pad = 6 + (i % 3) * 2;
+        ctx.fillRect(x0 + pad, pad, cell - pad * 2, cell - pad * 2);
+      }
     }
     return c;
   }
@@ -548,13 +618,19 @@
       this.pixelTreeCache = new Map();
       this.catSprites = buildPixelCatSprites();
       this.cat = {
-        offsetX: -128,
+        offsetX: -168,
         dir: 1,
         state: "sit", // "walk" | "sit" | "drink"
         timer: 3.2,
-        targetX: -94,
+        targetX: -168,
         hearts: [],
         hovered: false,
+        jumpY: 0,
+        jumpV: 0,
+        bubbleText: "",
+        bubbleTimer: 0,
+        petCount: 0,
+        lastPetAt: 0,
       };
       this.catHit = { x: -999, y: -999, r: 28 };
       this.bowlHit = { x: -999, y: -999, r: 24 };
@@ -774,11 +850,15 @@
             return;
           }
         }
-        if (Math.hypot(cx - this.catHit.x, cy - this.catHit.y) <= this.catHit.r + 10 ||
-            Math.hypot(cx - this.bowlHit.x, cy - this.bowlHit.y) <= this.bowlHit.r + 10) {
-          this.cat.hearts.push({ x: this.catHit.x, y: this.catHit.y - 18, life: 1.0 });
-          this.cat.hearts.push({ x: this.catHit.x + 12, y: this.catHit.y - 24, life: 1.0 });
+        const hitBowl = Math.hypot(cx - this.bowlHit.x, cy - this.bowlHit.y) <= this.bowlHit.r + 10;
+        const hitCat = Math.hypot(cx - this.catHit.x, cy - this.catHit.y) <= this.catHit.r + 10;
+        if (hitBowl) {
+          this.cat.hearts.push({ x: this.bowlHit.x, y: this.bowlHit.y - 16, life: 1.0 });
           if (this.opts.onCatClick) this.opts.onCatClick();
+          return;
+        }
+        if (hitCat) {
+          this.petMochi();
           return;
         }
         if (Math.hypot(cx - this.starHit.x, cy - this.starHit.y) <= this.starHit.r + 8) {
@@ -832,6 +912,49 @@
       this.milkCount = Math.max(0, Number(count) || 0);
     }
 
+    sayMochi(text, seconds = 3.6) {
+      this.cat.bubbleText = text;
+      this.cat.bubbleTimer = seconds;
+    }
+
+    petMochi() {
+      const now = performance.now();
+      const quickSecondTap = now - this.cat.lastPetAt < 1800 && this.cat.petCount > 0;
+      this.cat.lastPetAt = now;
+      this.cat.petCount += 1;
+      this.cat.jumpV = -125;
+      this.cat.hearts.push(
+        { x: this.catHit.x - 8, y: this.catHit.y - 18, life: 1.0 },
+        { x: this.catHit.x + 8, y: this.catHit.y - 24, life: 1.0 },
+        { x: this.catHit.x, y: this.catHit.y - 30, life: 1.0 }
+      );
+      if (window.HohoAudio) window.HohoAudio.playCue("open");
+      if (quickSecondTap && this.opts.onCatClick) {
+        this.opts.onCatClick();
+        return;
+      }
+      const pool = this.milkCount > 0
+        ? [
+            "*purrrrr* warm milk makes me so happy! ♥",
+            "thank you milk sponsors! tap bowl to see!",
+            "mrrp~ my whiskers smell like warm milk!",
+            "*kneads snow* best winter night ever ♥",
+          ]
+        : this.hearthOn
+          ? [
+              "ooooh cozy hearth fire! *purrs*",
+              "warming my little paws by the fire~",
+              "hearth is warm... milk bowl still empty!",
+            ]
+          : [
+              "*purrrrr* right behind the ears! ♥",
+              "meow~ my milk bowl is empty... tap bowl!",
+              "one warm Ko-fi fills my little milk bowl!",
+              "mrrp! tap me again or tap the bowl for Ko-fi~",
+            ];
+      this.sayMochi(pool[this.cat.petCount % pool.length], 4.0);
+    }
+
     _ensureOrnamentSprite(idx) {
       if (!this.ornamentTypes.length) return;
       const safeIdx = ((idx % this.ornamentTypes.length) + this.ornamentTypes.length) % this.ornamentTypes.length;
@@ -855,12 +978,14 @@
       this.explodeTimer = 2.4;
       this.glitchBurst = 0.85;
       this.launchFirework(this.cssW * 0.5, this.cssH * 0.48, "#E8BE5A", 48);
+      this.sayMochi("eep! snowy pixel burst! ❄", 3.0);
       if (window.HohoAudio) window.HohoAudio.playCue("firework");
     }
 
     launchRocketFirework(targetX, targetY) {
       const tx = typeof targetX === "number" ? targetX : this.cssW * (0.28 + Math.random() * 0.44);
       const ty = typeof targetY === "number" ? targetY : this.cssH * (0.16 + Math.random() * 0.24);
+      this.sayMochi("woah! sparkly sky lights! ✦", 3.0);
       this.rockets.push({
         x: tx + (Math.random() - 0.5) * 40,
         y: this.cssH * 0.9,
@@ -1219,56 +1344,66 @@
         ctx.quadraticCurveTo(baseX, hillTopY, w, hillEdgeY);
         ctx.stroke();
 
-        // Physically Planted Tree Base (locked 1:1 to baseX, baseY, gs on zoom/tilt!)
-        const shRad = Math.min(w, h) * 0.17 * gs;
-        const shadow = ctx.createRadialGradient(baseX, baseY, 6 * gs, baseX, baseY, shRad);
-        shadow.addColorStop(0, "rgba(0, 0, 0, 0.82)");
-        shadow.addColorStop(0.55, "rgba(0, 0, 0, 0.38)");
-        shadow.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.fillStyle = shadow;
-        ctx.beginPath();
-        ctx.ellipse(baseX, baseY, shRad, 22 * gs, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = sc === "hearth" ? "rgba(153, 27, 34, 0.68)" : "rgba(246, 242, 233, 0.16)";
-        ctx.beginPath();
-        ctx.ellipse(baseX, baseY - 2 * gs, 60 * gs, 14 * gs, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        const drawProp = (sprite, dx, dy, sz) => {
-          if (!sprite) return;
-          const s = sz * gs;
-          ctx.drawImage(sprite, baseX + dx * gs - s / 2, baseY + dy * gs - s / 2, s, s);
+        // Exact snow-hill curved ground elevation at any screen X (2.5D Painter's Algorithm anchor)
+        const groundYAt = (px) => {
+          const u = Math.max(0, Math.min(1, px / Math.max(1, w)));
+          const curve = (1 - u) * (1 - u) * hillEdgeY + 2 * (1 - u) * u * hillTopY + u * u * hillEdgeY;
+          return curve + 18 * gs;
         };
-        const giftSvg = this.svgSprites.get(4);
-        const snowmanSvg = this.svgSprites.get(10);
-        const houseSvg = this.propSprites.get("snowy-house");
-        const fireSvg = this.propSprites.get("fireplace");
-        const reindeerSvg = this.propSprites.get("reindeer");
-        const candleSvg = this.propSprites.get("candle");
-        const cocoaSvg = this.propSprites.get("hot-chocolate");
 
-        drawProp(giftSvg, -46, -8, 32);
-        drawProp(giftSvg, 44, -5, 26);
+        // Hide horizon props in Top view so nothing floats over the top-down pixel tree
+        if (this.viewMode !== "top") {
+          // Physically Planted Tree Base shadow (locked 1:1 to baseX, baseY, gs on zoom/tilt)
+          const shRad = Math.min(w, h) * 0.16 * gs;
+          const shadow = ctx.createRadialGradient(baseX, baseY, 6 * gs, baseX, baseY, shRad);
+          shadow.addColorStop(0, "rgba(0, 0, 0, 0.78)");
+          shadow.addColorStop(0.55, "rgba(0, 0, 0, 0.34)");
+          shadow.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = shadow;
+          ctx.beginPath();
+          ctx.ellipse(baseX, baseY + 2 * gs, shRad, 20 * gs, 0, 0, Math.PI * 2);
+          ctx.fill();
 
-        if (sc === "aurora" || sc === "lake") {
-          drawProp(snowmanSvg, 102, 2, 44);
-        } else if (sc === "cabin" || sc === "village") {
-          drawProp(houseSvg, 250, -10, 70);
-          drawProp(snowmanSvg, 98, 4, 40);
-          if (sc === "village") drawProp(houseSvg, -245, -10, 60);
-        } else if (sc === "forest") {
-          drawProp(reindeerSvg, 108, 2, 48);
-        } else if (sc === "hearth") {
-          drawProp(fireSvg, 245, -14, 76);
-          drawProp(candleSvg, -96, 2, 36);
-          drawProp(cocoaSvg, 90, 6, 32);
-        } else if (sc === "dusk") {
-          drawProp(candleSvg, -92, 4, 34);
-          drawProp(candleSvg, 92, 4, 34);
+          const drawGroundedProp = (sprite, offX, sz) => {
+            if (!sprite) return;
+            const px = baseX + offX * gs;
+            if (px < -40 || px > w + 40) return;
+            const gy = groundYAt(px);
+            const s = sz * gs;
+            ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
+            ctx.beginPath();
+            ctx.ellipse(px, gy + 2, s * 0.38, 4.5 * gs, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.drawImage(sprite, Math.round(px - s / 2), Math.round(gy - s * 0.88), Math.round(s), Math.round(s));
+          };
+
+          const snowmanSvg = this.svgSprites.get(10);
+          const houseSvg = this.propSprites.get("snowy-house");
+          const fireSvg = this.propSprites.get("fireplace");
+          const reindeerSvg = this.propSprites.get("reindeer");
+          const candleSvg = this.propSprites.get("candle");
+          const cocoaSvg = this.propSprites.get("hot-chocolate");
+
+          // Non-overlapping X-slots per world (left meadow reserved for Milk Bowl & Mochi; center for Tree & Gifts!)
+          if (sc === "aurora" || sc === "lake") {
+            drawGroundedProp(snowmanSvg, 148, 44);
+          } else if (sc === "cabin" || sc === "village") {
+            drawGroundedProp(houseSvg, 248, 70);
+            drawGroundedProp(snowmanSvg, 142, 40);
+            if (sc === "village") drawGroundedProp(houseSvg, -268, 60);
+          } else if (sc === "forest") {
+            drawGroundedProp(reindeerSvg, 152, 48);
+          } else if (sc === "hearth") {
+            drawGroundedProp(fireSvg, 232, 74);
+            drawGroundedProp(candleSvg, 144, 34);
+            drawGroundedProp(cocoaSvg, 114, 28);
+          } else if (sc === "dusk") {
+            drawGroundedProp(candleSvg, 144, 34);
+            drawGroundedProp(candleSvg, -252, 34);
+          }
         }
 
-        if (sc === "village") {
+        if (sc === "village" && this.viewMode !== "top") {
           // Sit Snowglobe dome neatly on a walnut pedestal on the horizon, clear of the top headline
           const maxTopR = Math.max(96, (baseY - h * 0.19) * 0.51);
           const gr = Math.min(w * 0.41, maxTopR) * Math.min(1.18, Math.max(0.85, gs));
@@ -1303,13 +1438,31 @@
       }
     }
 
-    // Crisp 16-bit Pixel-Art Layered Evergreen Core (replaces flat smooth triangles!)
+    // Crisp 16-bit Pixel-Art Layered Evergreen Core (Front/Orbit sprite + Top-Down Wreath sprite!)
     _drawSolidConiferCore(ctx, theme, cam, explodeFactor) {
       const morphFade = Math.pow(Math.max(0, 1 - this.morph), 2.5);
       const vis = morphFade * (1 - this.nebula) * (1 - explodeFactor);
       if (vis < 0.05 || this.growProgress < 0.08) return;
       const isPhosphor = this.shaderMode === "phosphor";
       const isDim = this.shaderMode === "dim";
+
+      if (this.viewMode === "top") {
+        const topKey = `top_${theme.id || "fairy"}_${isPhosphor ? "p" : "n"}`;
+        let topSprite = this.pixelTreeCache.get(topKey);
+        if (!topSprite) {
+          topSprite = buildPixelTreeTopSprite(theme, isPhosphor);
+          this.pixelTreeCache.set(topKey, topSprite);
+        }
+        const sz = Math.round(Math.min(this.cssW, this.cssH) * 0.52 * this.zoom);
+        ctx.save();
+        ctx.globalAlpha = vis * (isDim ? 0.56 : 0.98);
+        ctx.imageSmoothingEnabled = false;
+        ctx.translate(cam.cx, cam.cy);
+        ctx.rotate(this.rotY * 0.5);
+        ctx.drawImage(topSprite, Math.round(-sz / 2), Math.round(-sz / 2), sz, sz);
+        ctx.restore();
+        return;
+      }
 
       const cacheKey = `${theme.id || "fairy"}_${isPhosphor ? "p" : "n"}`;
       let sprite = this.pixelTreeCache.get(cacheKey);
@@ -1318,7 +1471,6 @@
         this.pixelTreeCache.set(cacheKey, sprite);
       }
 
-      // Compute exact 3D projected height from trunk base (y=0.05) to apex (y=10.1) so pixel tree stays 1:1 zoom-locked
       const topRy = (TREE_HEIGHT - TREE_HEIGHT * 0.48) * cam.cosX;
       const topRz = (TREE_HEIGHT - TREE_HEIGHT * 0.48) * cam.sinX;
       const topPersp = 18 / (18 - topRz);
@@ -1331,7 +1483,6 @@
       ctx.save();
       ctx.globalAlpha = vis * (isDim ? 0.56 : 0.98);
       ctx.imageSmoothingEnabled = false;
-      // Top-to-bottom growth reveal clip on load/theme switch
       if (this.growProgress < 0.99) {
         ctx.beginPath();
         ctx.rect(drawX - 10, drawY - 10, drawW + 20, (fullH + 20) * this.growProgress);
@@ -1341,9 +1492,9 @@
       ctx.restore();
     }
 
-    // Interactive Roaming Pixel Cat ("Mochi") & Ko-fi Milk Bowl anchored 1:1 on the snowy horizon
+    // Interactive Roaming Pixel Cat ("Mochi") & Ko-fi Milk Bowl grounded 1:1 on the curved snow hill (NEVER walks over gifts/tree!)
     _updateAndDrawMochi(ctx, w, h, t, dt, cam) {
-      if (this.morph > 0.65 || this.nebula > 0.5) {
+      if (this.morph > 0.65 || this.nebula > 0.5 || this.viewMode === "top") {
         this.catHit = { x: -999, y: -999, r: 0 };
         this.bowlHit = { x: -999, y: -999, r: 0 };
         return;
@@ -1352,51 +1503,76 @@
       const baseX = cam.cx;
       const baseY = cam.baseY;
       const vis = (1 - this.morph * 1.4) * (1 - this.nebula * 1.8);
-      const pxScale = Math.max(2, Math.round(2.6 * Math.min(1.55, gs)));
+      const pxScale = Math.max(2, Math.round(2.5 * Math.min(1.5, gs)));
 
-      // Milk bowl anchored neatly to the left of the pixel gift boxes with clean breathing room
-      const bowlOffX = -118;
+      const hillTopY = baseY - 38 * gs;
+      const hillEdgeY = baseY + 54 * gs;
+      const groundYAt = (px) => {
+        const u = Math.max(0, Math.min(1, px / Math.max(1, w)));
+        const curve = (1 - u) * (1 - u) * hillEdgeY + 2 * (1 - u) * u * hillTopY + u * u * hillEdgeY;
+        return curve + 22 * gs;
+      };
+
+      // Place Milk Bowl comfortably away from the tree & gifts on the left snowy meadow (clamped inside screen on mobile)
+      const maxReach = Math.max(118, (w * 0.38) / Math.max(0.55, gs));
+      const bowlOffX = -Math.min(188, maxReach - 18);
       const bowlX = Math.round(baseX + bowlOffX * gs);
-      const bowlY = Math.round(baseY + 5 * gs);
+      const bowlY = Math.round(groundYAt(bowlX));
       const bowlImg = this.milkCount > 0 ? this.catSprites.bowlFull : this.catSprites.bowlEmpty;
       const bw = bowlImg.width * pxScale;
       const bh = bowlImg.height * pxScale;
-      this.bowlHit = { x: bowlX, y: bowlY - bh * 0.35, r: Math.max(22, bw * 0.65) };
+      this.bowlHit = { x: bowlX, y: bowlY - bh * 0.45, r: Math.max(22, bw * 0.68) };
 
-      // Update Mochi's state machine
+      // Strict collision corridor: Mochi stays on the left snowy meadow [minOff .. -108], NEVER overlapping tree/gifts [-92..+92]!
+      const minOff = -Math.min(242, maxReach + 12);
+      const maxOff = -108;
+      if (this.cat.offsetX > maxOff || this.cat.offsetX < minOff) {
+        this.cat.offsetX = Math.max(minOff, Math.min(maxOff, bowlOffX - 28));
+      }
+
       if (!this.reducedMotion && !this.paused) {
         this.cat.timer -= dt;
+        if (this.cat.bubbleTimer > 0) this.cat.bubbleTimer = Math.max(0, this.cat.bubbleTimer - dt);
+        // Happy hop physics when petted
+        if (this.cat.jumpY < 0 || this.cat.jumpV !== 0) {
+          this.cat.jumpY += this.cat.jumpV * dt;
+          this.cat.jumpV += 480 * dt;
+          if (this.cat.jumpY >= 0) {
+            this.cat.jumpY = 0;
+            this.cat.jumpV = 0;
+          }
+        }
         if (this.cat.state === "walk") {
           const dx = this.cat.targetX - this.cat.offsetX;
-          const speed = 34;
+          const speed = 32;
           if (Math.abs(dx) < 3) {
             this.cat.offsetX = this.cat.targetX;
-            const nearBowl = Math.abs(this.cat.offsetX - (bowlOffX - 24)) < 16;
+            const nearBowl = Math.abs(this.cat.offsetX - (bowlOffX - 24)) < 18 || Math.abs(this.cat.offsetX - (bowlOffX + 26)) < 18;
             this.cat.state = nearBowl && this.milkCount > 0 ? "drink" : "sit";
-            this.cat.dir = nearBowl ? 1 : this.cat.dir;
-            this.cat.timer = this.cat.state === "drink" ? 4.8 : 3.4;
+            this.cat.dir = this.cat.offsetX < bowlOffX ? 1 : -1;
+            this.cat.timer = this.cat.state === "drink" ? 4.8 : 3.6;
           } else {
             this.cat.dir = dx > 0 ? 1 : -1;
             this.cat.offsetX += Math.sign(dx) * speed * dt;
           }
         } else if (this.cat.timer <= 0) {
-          // Pick next cozy destination: visit milk bowl often, or roam beside tree
-          const visitBowl = Math.random() < (this.milkCount > 0 ? 0.68 : 0.55);
-          const minOff = -Math.min(155, (w * 0.42) / Math.max(0.5, gs));
-          const maxOff = Math.min(155, (w * 0.42) / Math.max(0.5, gs));
+          const visitBowl = Math.random() < (this.milkCount > 0 ? 0.68 : 0.58);
+          const bowlSide = Math.max(minOff, Math.min(maxOff, bowlOffX + (Math.random() < 0.65 ? -24 : 26)));
           this.cat.targetX = visitBowl
-            ? Math.max(minOff, bowlOffX - 24)
-            : minOff + Math.random() * (maxOff - minOff);
+            ? bowlSide
+            : minOff + Math.random() * Math.max(10, maxOff - minOff);
           this.cat.state = "walk";
           this.cat.timer = 6;
         }
         if (this.cat.state === "drink" && Math.random() < dt * 1.4) {
-          this.cat.hearts.push({ x: baseX + this.cat.offsetX * gs, y: baseY - 26 * gs, life: 1.0 });
+          const cxNow = baseX + this.cat.offsetX * gs;
+          this.cat.hearts.push({ x: cxNow, y: groundYAt(cxNow) - 34, life: 1.0 });
         }
       }
 
       const catX = Math.round(baseX + this.cat.offsetX * gs);
-      const catY = Math.round(baseY + 4 * gs);
+      const catGroundY = Math.round(groundYAt(catX));
+      const catY = Math.round(catGroundY + this.cat.jumpY);
       let frame = this.catSprites.sit;
       if (this.cat.state === "walk") {
         frame = Math.floor(t * 6) % 2 === 0 ? this.catSprites.walk1 : this.catSprites.walk2;
@@ -1408,41 +1584,44 @@
 
       const cw = frame.width * pxScale;
       const ch = frame.height * pxScale;
-      this.catHit = { x: catX, y: catY - ch * 0.42, r: Math.max(24, cw * 0.58) };
+      this.catHit = { x: catX, y: catY - ch * 0.45, r: Math.max(24, cw * 0.58) };
 
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, vis));
       ctx.imageSmoothingEnabled = false;
 
-      // Soft contact shadows on snow under bowl & Mochi
-      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      // Ground-contact shadows strictly on the snow curve (cat shadow shrinks slightly during happy hop!)
+      ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
       ctx.beginPath();
-      ctx.ellipse(bowlX, bowlY + 2, bw * 0.44, 4 * gs, 0, 0, Math.PI * 2);
+      ctx.ellipse(bowlX, bowlY + 1, bw * 0.44, 4 * gs, 0, 0, Math.PI * 2);
       ctx.fill();
+      const hopScale = Math.max(0.55, 1 + this.cat.jumpY * 0.015);
       ctx.beginPath();
-      ctx.ellipse(catX, catY + 2, cw * 0.36, 4.5 * gs, 0, 0, Math.PI * 2);
+      ctx.ellipse(catX, catGroundY + 1, cw * 0.36 * hopScale, 4.5 * gs * hopScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Draw pixel milk bowl
-      ctx.drawImage(bowlImg, Math.round(bowlX - bw / 2), Math.round(bowlY - bh + 4), bw, bh);
+      // Y-sort Mochi and Milk Bowl cleanly by their ground foot Y!
+      const drawBowl = () => ctx.drawImage(bowlImg, Math.round(bowlX - bw / 2), Math.round(bowlY - bh + 3), bw, bh);
+      const drawCat = () => {
+        ctx.save();
+        ctx.translate(catX, catY - ch + 4);
+        if (this.cat.dir < 0 && this.cat.state === "walk") ctx.scale(-1, 1);
+        ctx.drawImage(frame, Math.round(-cw / 2), 0, cw, ch);
+        ctx.restore();
+      };
+      if (bowlY < catGroundY) { drawBowl(); drawCat(); } else { drawCat(); drawBowl(); }
 
-      // Draw Mochi (flipped horizontally if facing left)
-      ctx.save();
-      ctx.translate(catX, catY - ch + 5);
-      if (this.cat.dir < 0 && this.cat.state === "walk") {
-        ctx.scale(-1, 1);
-      }
-      ctx.drawImage(frame, Math.round(-cw / 2), 0, cw, ch);
-      ctx.restore();
-
-      // Cozy pixel speech bubble when hovered or gently pulsing while sitting by empty bowl
-      const showBubble = this.cat.hovered || (this.cat.state === "sit" && Math.abs(this.cat.offsetX - (bowlOffX - 24)) < 26 && Math.sin(t * 0.85) > 0.15);
-      if (showBubble) {
-        const msg = this.milkCount > 0 ? `♥ ${this.milkCount} milk!` : "milk bowl empty · Ko-fi?";
+      // Situational Mochi Speech Bubble (petting, empty/full milk, hearth, carols, fireworks!)
+      const activeText = this.cat.bubbleTimer > 0
+        ? this.cat.bubbleText
+        : (this.cat.hovered || (this.cat.state === "sit" && Math.sin(t * 0.7) > 0.25))
+          ? (this.milkCount > 0 ? `♥ ${this.milkCount} milk! tap bowl` : "milk bowl empty · tap bowl for Ko-fi!")
+          : "";
+      if (activeText) {
         ctx.font = '600 10.5px "Nunito", system-ui, sans-serif';
-        const tw = ctx.measureText(msg).width + 16;
-        const bx = Math.max(10, Math.min(w - tw - 10, catX - tw / 2));
-        const by = catY - ch - 24;
+        const tw = ctx.measureText(activeText).width + 16;
+        const bx = Math.max(12, Math.min(w - tw - 12, catX - tw / 2));
+        const by = Math.max(54, catY - ch - 26);
         ctx.fillStyle = "rgba(15, 19, 30, 0.94)";
         ctx.beginPath();
         ctx.roundRect(bx, by, tw, 22, 11);
@@ -1453,14 +1632,14 @@
         ctx.fillStyle = this.milkCount > 0 ? "#bbf7d0" : "#fce8b2";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(msg, bx + tw / 2, by + 11.5);
+        ctx.fillText(activeText, bx + tw / 2, by + 11.5);
       }
 
       // Floating pixel hearts when petted or drinking milk
       for (let i = this.cat.hearts.length - 1; i >= 0; i -= 1) {
         const ht = this.cat.hearts[i];
-        ht.y -= 26 * dt;
-        ht.life -= 0.75 * dt;
+        ht.y -= 28 * dt;
+        ht.life -= 0.72 * dt;
         if (ht.life <= 0) {
           this.cat.hearts.splice(i, 1);
           continue;
@@ -1574,9 +1753,12 @@
       let instCount = 0;
       const data = this.webgl ? this.webgl.data : null;
 
+      const purePixelIdle = this.morph < 0.06 && this.nebula < 0.06 && explodeFactor < 0.02 && !isBayer;
       for (let i = 0; i < this.cloud.length; i += 1) {
         const p = this.cloud[i];
         if (p.kind === "garland" && !this.showGarland) continue;
+        // In pure pixel tree view, only render twinkling pixel fairy lights over the crisp 16-bit conifer sprite!
+        if (purePixelIdle && p.kind !== "light") continue;
         // Top-to-bottom growth bloom (star -> trunk)
         if (1 - p.hFrac > this.growProgress) continue;
 
