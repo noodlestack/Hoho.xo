@@ -822,7 +822,9 @@ canvas.tree-canvas {
   transition: transform 240ms var(--ease-out) 330ms, opacity 1ms linear 330ms;
 }
 .svg-env-letter {
-  transition: transform 420ms var(--ease-out) 420ms;
+  opacity: 0;
+  transform: translateY(18px);
+  transition: transform 420ms var(--ease-out) 380ms, opacity 180ms ease-out 360ms;
 }
 .svg-env-seal {
   transform-box: fill-box;
@@ -853,6 +855,7 @@ canvas.tree-canvas {
   opacity: 1;
 }
 .envelope-svg-wrap.is-open .svg-env-letter {
+  opacity: 1;
   transform: translateY(-86px);
 }
 .env-hint { margin: 0; font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent); text-align: center; }

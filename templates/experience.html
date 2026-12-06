@@ -522,8 +522,8 @@
           <rect x="30" y="96" width="300" height="156" rx="14" fill="url(#envBackGrad)" stroke="#e8be5a" stroke-opacity="0.38" stroke-width="1.5" />
           <!-- LAYER 2: Back Open Flap (unfolds UPWARD BEHIND the sliding letter once seal breaks!) -->
           <g class="svg-env-flap-open">
-            <path d="M32 96 H328 L180 12 Z" fill="#1b3024" stroke="#e8be5a" stroke-opacity="0.45" stroke-width="1.5" stroke-linejoin="round" />
-            <path d="M46 94 H314 L180 22 Z" fill="#243d2e" opacity="0.85" />
+            <polygon points="30,96 330,96 180,12" fill="#1b3024" stroke="#e8be5a" stroke-opacity="0.48" stroke-width="1.5" stroke-linejoin="round" />
+            <polygon points="46,94 314,94 180,22" fill="#243d2e" />
           </g>
           <!-- LAYER 3: Sliding Cream Stationery Letter Card (completely tucked inside when closed; rises IN FRONT of open back flap!) -->
           <g clip-path="url(#envInnerClip)">
@@ -539,9 +539,9 @@
           <!-- LAYER 4: Front Beveled Pocket (sits cleanly IN FRONT of the lower half of the sliding letter) -->
           <path d="M30 104 L144 176 Q180 198 216 176 L330 104 V238 Q330 252 316 252 H44 Q30 252 30 238 Z" fill="url(#envFrontGrad)" stroke="#e8be5a" stroke-opacity="0.34" stroke-width="1.5" stroke-linejoin="round" />
           <path d="M36 248 L156 172 M324 248 L204 172" stroke="#e8be5a" stroke-opacity="0.16" stroke-width="1.2" />
-          <!-- LAYER 5: Front Closed Top Flap (painted ON TOP of letter & pocket when sealed — folds up & hands off to open back flap!) -->
+          <!-- LAYER 5: Front Closed Top Flap (solid polygon painted ON TOP of letter & pocket when sealed) -->
           <g class="svg-env-flap-closed">
-            <path d="M32 98 Q32 96 36 96 H324 Q328 96 328 98 L180 186 Z" fill="url(#envFlapGrad)" stroke="#e8be5a" stroke-opacity="0.48" stroke-width="1.5" stroke-linejoin="round" />
+            <polygon points="30,96 330,96 180,192" fill="#284233" stroke="#e8be5a" stroke-opacity="0.52" stroke-width="1.6" stroke-linejoin="round" />
           </g>
           <!-- LAYER 6: Stamped Crimson & Gold Wax Seal -->
           <g class="svg-env-seal">
