@@ -207,7 +207,7 @@ def test_self_hosted_cc0_audio_fonts_and_mit_svgs_exist():
         p = Path("public/audio") / f
         assert p.exists()
         assert 44 < os.path.getsize(p) < 25 * 1024
-    for f in ("figtree-400.woff2", "instrument-serif-400.woff2", "jetbrains-mono-600.woff2"):
+    for f in ("fredoka-var.woff2", "nunito-var.woff2", "caveat-var.woff2", "jetbrains-mono-600.woff2"):
         assert (Path("public/fonts") / f).exists()
 
     client = TestClient(app)
@@ -416,4 +416,24 @@ def test_stationery_invite_privacy_robots_and_og_qr(isolated_env):
     assert og.headers["content-type"] == "image/png"
     img = Image.open(io.BytesIO(og.content))
     assert img.size == (1200, 630)
+
+    # Live @handle availability check API
+    avail = visitor.get("/api/handles/check?handle=brand_new_tree")
+    assert avail.status_code == 200
+    assert avail.json()["available"] is True
+    taken = visitor.get("/api/handles/check?handle=winter_invite")
+    assert taken.status_code == 200
+    assert taken.json()["available"] is False
+
+    # Every theme includes high-contrast theme-matched QR colors, and landing shows Happy Holidays! + Ko-fi pill
+    from app.config import TREE_THEMES
+
+    for th in TREE_THEMES.values():
+        assert th["qrModule"].startswith("#")
+        assert th["qrFinderDark"].startswith("#")
+    home_html = visitor.get("/").text
+    assert "Happy Holidays!" in home_html
+    assert "btn-landing-support" in home_html
+    assert "unslop" not in home_html.lower()
+    assert "kubai" not in home_html.lower()
 

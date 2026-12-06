@@ -16,24 +16,27 @@
     return out;
   }
 
-  function drawQrBadge(ctx, mat, cx, topY, boxSize, borderColor) {
+  function drawQrBadge(ctx, mat, cx, topY, boxSize, borderColor, moduleColor, finderColor) {
     if (!mat || !mat.grid) return;
     const n = mat.size;
     const quiet = 4;
     const x0 = cx - boxSize / 2;
     const cell = boxSize / (n + quiet * 2);
+    const modCol = moduleColor || "#0E3C2D";
+    const findCol = finderColor || "#1E6049";
     ctx.save();
-    ctx.fillStyle = "#FAF6EE";
+    ctx.fillStyle = "#FAF5EB";
     ctx.beginPath();
-    ctx.roundRect(x0, topY, boxSize, boxSize, 20);
+    ctx.roundRect(x0, topY, boxSize, boxSize, 22);
     ctx.fill();
-    ctx.strokeStyle = borderColor;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = borderColor || "#E8BE5A";
+    ctx.lineWidth = 3.5;
     ctx.stroke();
-    ctx.fillStyle = "#0B1320";
     for (let r = 0; r < n; r += 1) {
       for (let c = 0; c < n; c += 1) {
         if (!mat.grid[r * n + c]) continue;
+        const isFinder = (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+        ctx.fillStyle = isFinder ? findCol : modCol;
         ctx.fillRect(Math.floor(x0 + (c + quiet) * cell), Math.floor(topY + (r + quiet) * cell), Math.ceil(cell), Math.ceil(cell));
       }
     }
@@ -105,19 +108,19 @@
       ctx.font = '700 26px "JetBrains Mono", monospace';
       ctx.fillText(`@${handle.toUpperCase()} · CHRISTMAS 2026 · ${theme.label.toUpperCase()} TREE`, 110, 170);
       ctx.fillStyle = "#F6F2E9";
-      ctx.font = '400 72px "Instrument Serif", Georgia, serif';
+      ctx.font = '600 68px "Fredoka", "Nunito", sans-serif';
       ctx.fillText((config.displayName || `@${handle}`).slice(0, 28), 110, 260);
-      ctx.font = '400 42px "Instrument Serif", Georgia, serif';
+      ctx.font = '500 38px "Nunito", sans-serif';
       ctx.fillStyle = "#D6DCE8";
       const lines = wrapLines(ctx, config.prompt || "Send me an anonymous holiday letter", 980).slice(0, 3);
-      lines.forEach((l, i) => ctx.fillText(l, 110, 380 + i * 58));
+      lines.forEach((l, i) => ctx.fillText(l, 110, 380 + i * 56));
       ctx.fillStyle = "#F6F2E9";
       ctx.font = '600 26px "JetBrains Mono", monospace';
       ctx.fillText(treeUrl.replace(/^https?:\/\//i, "").slice(0, 48), 110, 880);
       ctx.fillStyle = "#9EA6B8";
-      ctx.font = '500 22px "Figtree", sans-serif';
-      ctx.fillText("hoho.xo · 3D ASCII Holiday Tree & Secret Letters", 110, 930);
-      if (includeQr) drawQrBadge(ctx, qrMatrix, 1520, 320, 440, theme.swatch);
+      ctx.font = '600 22px "Nunito", sans-serif';
+      ctx.fillText("hoho.xo · Happy Holidays · Secret Letters", 110, 930);
+      if (includeQr) drawQrBadge(ctx, qrMatrix, 1520, 320, 440, theme.swatch, theme.qrModule, theme.qrFinderDark);
       return canvas.toDataURL("image/png");
     }
 
@@ -129,7 +132,7 @@
     ctx.fillText(`@${handle.toUpperCase()} · ${theme.label.toUpperCase()} TREE`, w / 2, headerY);
 
     ctx.fillStyle = "#F6F2E9";
-    ctx.font = '700 42px "Figtree", sans-serif';
+    ctx.font = '600 44px "Fredoka", "Nunito", sans-serif';
     ctx.fillText((config.displayName || `@${handle}`).slice(0, 32), w / 2, headerY + 56);
 
     const cardTop = headerY + 112;
@@ -143,40 +146,44 @@
     ctx.stroke();
 
     ctx.fillStyle = "#F6F2E9";
-    ctx.font = '400 48px "Instrument Serif", Georgia, serif';
+    ctx.font = '600 42px "Fredoka", "Nunito", sans-serif';
     const lines = wrapLines(ctx, config.prompt || "Send me an anonymous holiday letter", w - 290).slice(0, 3);
-    const startY = cardTop + boxH / 2 - ((lines.length - 1) * 54) / 2;
-    lines.forEach((l, i) => ctx.fillText(l, w / 2, startY + i * 54));
+    const startY = cardTop + boxH / 2 - ((lines.length - 1) * 52) / 2;
+    lines.forEach((l, i) => ctx.fillText(l, w / 2, startY + i * 52));
 
     const qrSize = isStory ? 440 : isSquare ? 310 : 380;
-    if (includeQr) drawQrBadge(ctx, qrMatrix, w / 2, cardTop + boxH + 34, qrSize, theme.swatch);
+    if (includeQr) drawQrBadge(ctx, qrMatrix, w / 2, cardTop + boxH + 34, qrSize, theme.swatch, theme.qrModule, theme.qrFinderDark);
 
     const footerY = h - (isStory ? 260 : 120);
     ctx.fillStyle = theme.swatch;
-    ctx.font = '700 25px "Figtree", sans-serif';
+    ctx.font = '700 25px "Nunito", sans-serif';
     ctx.fillText(`SCAN QR OR TAP LINK STICKER · @${handle.toUpperCase()}`, w / 2, footerY);
     ctx.fillStyle = "#F6F2E9";
     ctx.font = '600 24px "JetBrains Mono", monospace';
     ctx.fillText(treeUrl.replace(/^https?:\/\//i, "").slice(0, 46), w / 2, footerY + 46);
     ctx.fillStyle = "#B2B7C4";
-    ctx.font = '500 20px "Figtree", sans-serif';
-    ctx.fillText("hoho.xo · 3D ASCII Holiday Tree & Secret Letters", w / 2, footerY + 86);
+    ctx.font = '600 20px "Nunito", sans-serif';
+    ctx.fillText("hoho.xo · Happy Holidays · Secret Letters", w / 2, footerY + 86);
 
     return canvas.toDataURL("image/png");
   }
 
-  function renderStandaloneQrPng(qrMatrix, handle, borderColor) {
+  function renderStandaloneQrPng(qrMatrix, handle, themeOrBorder) {
     const size = 960;
+    const th = typeof themeOrBorder === "object" && themeOrBorder ? themeOrBorder : null;
+    const borderCol = (th && th.swatch) || (typeof themeOrBorder === "string" ? themeOrBorder : "#E8BE5A");
+    const modCol = (th && th.qrModule) || "#0E3C2D";
+    const findCol = (th && th.qrFinderDark) || "#1E6049";
     const canvas = document.createElement("canvas");
     canvas.width = size;
     canvas.height = size;
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = "#07080D";
     ctx.fillRect(0, 0, size, size);
-    drawQrBadge(ctx, qrMatrix, size / 2, 90, 700, borderColor || "#E8BE5A");
+    drawQrBadge(ctx, qrMatrix, size / 2, 90, 700, borderCol, modCol, findCol);
     ctx.textAlign = "center";
     ctx.fillStyle = "#F6F2E9";
-    ctx.font = '600 28px "JetBrains Mono", monospace';
+    ctx.font = '600 30px "Fredoka", "Nunito", sans-serif';
     ctx.fillText(`@${(handle || "hoho").toLowerCase()} · hoho-xo.vercel.app`, size / 2, 860);
     return canvas.toDataURL("image/png");
   }
@@ -215,20 +222,20 @@
     ctx.font = '600 42px "Caveat", cursive';
     ctx.fillText(`Dear ${config.displayName || "Friend"},`, pX + 54, pY + 86);
 
-    ctx.font = '400 46px "Instrument Serif", Georgia, serif';
+    ctx.font = '500 42px "Nunito", sans-serif';
     ctx.textBaseline = "top";
     const bodyLines = wrapLines(ctx, msg.body || "", pW - 108);
     let cy = pY + 152;
     for (const l of bodyLines) {
       if (cy > pY + pH - 120) break;
       ctx.fillText(l, pX + 54, cy);
-      cy += 60;
+      cy += 58;
     }
 
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#5B5347";
     ctx.font = '600 34px "Caveat", cursive';
-    ctx.fillText("Warmly, A Secret Holiday Friend", pX + 54, pY + pH - 64);
+    ctx.fillText(`Warmly, ${msg.senderName || "A Secret Holiday Friend"}`, pX + 54, pY + pH - 64);
 
     if (reply) {
       const rY = pY + pH + 24;
@@ -241,17 +248,17 @@
       ctx.stroke();
       ctx.textAlign = "center";
       ctx.fillStyle = theme.swatch;
-      ctx.font = '700 20px "Figtree", sans-serif';
+      ctx.font = '700 20px "Nunito", sans-serif';
       ctx.fillText(`${(config.displayName || "OWNER").toUpperCase()}'S REPLY`, w / 2, rY + 40);
       ctx.fillStyle = "#F6F2E9";
-      ctx.font = '400 36px "Instrument Serif", Georgia, serif';
+      ctx.font = '500 34px "Nunito", sans-serif';
       wrapLines(ctx, reply, pW - 96).slice(0, 3).forEach((l, i) => ctx.fillText(l, w / 2, rY + 90 + i * 42));
     }
 
-    drawQrBadge(ctx, qrMatrix, 220, 1545, 190, theme.swatch);
+    drawQrBadge(ctx, qrMatrix, 220, 1545, 190, theme.swatch, theme.qrModule, theme.qrFinderDark);
     ctx.textAlign = "left";
     ctx.fillStyle = theme.swatch;
-    ctx.font = '700 28px "Figtree", sans-serif';
+    ctx.font = '700 28px "Fredoka", "Nunito", sans-serif';
     ctx.fillText("Send me an anonymous letter", 350, 1600);
     ctx.fillStyle = "#F6F2E9";
     ctx.font = '600 25px "JetBrains Mono", monospace';

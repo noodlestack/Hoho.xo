@@ -78,9 +78,9 @@ def render_og_image_png(
     )
 
     try:
-        font_lg = ImageFont.truetype("public/fonts/instrument-serif-400.woff2", 62)
-        font_md = ImageFont.truetype("public/fonts/figtree-600.woff2", 28)
-        font_sm = ImageFont.truetype("public/fonts/jetbrains-mono-600.woff2", 22)
+        font_lg = ImageFont.truetype("public/fonts/fredoka-var.woff2", 60)
+        font_md = ImageFont.truetype("public/fonts/nunito-var.woff2", 28)
+        font_sm = ImageFont.truetype("public/fonts/jetbrains-mono-600.woff2", 21)
     except Exception:
         font_lg = ImageFont.load_default()
         font_md = ImageFont.load_default()
@@ -88,16 +88,18 @@ def render_og_image_png(
 
     accent = theme["swatch"]
     foliage = theme["foliage"][3]
+    qr_mod = theme.get("qrModule", "#0E3C2D")
+    qr_find = theme.get("qrFinderDark", "#1E6049")
 
-    badge_text = f"HOHO.XO  ·  CHRISTMAS 2026  ·  {theme['label'].upper()} TREE"
+    badge_text = f"HOHO.XO  ·  HAPPY HOLIDAYS  ·  {theme['label'].upper()} TREE"
     draw.text((76, 86), badge_text, fill=accent, font=font_sm)
 
-    heading = f"@{handle}" if handle else "Hoho.xo"
+    heading = f"@{handle}" if handle else "Happy Holidays!"
     draw.text((76, 165), heading, fill="#F6F2E9", font=font_lg)
 
     sub = (
         prompt
-        or "Plant your 3D ASCII holiday tree. Share one QR or bio link. Unfold secret letters on Christmas."
+        or "Share one QR or bio link. Friends hang ornaments and you unfold secret letters on Christmas."
     )[:110]
     lines: list[str] = []
     cur = ""
@@ -159,9 +161,13 @@ def render_og_image_png(
     for r in range(n):
         for c in range(n):
             if grid[r * n + c]:
+                is_finder = (r < 7 and c < 7) or (r < 7 and c >= n - 7) or (r >= n - 7 and c < 7)
                 x1 = int(qr_x0 + c * cell)
                 y1 = int(qr_y0 + r * cell)
-                draw.rectangle([x1, y1, int(x1 + cell + 0.8), int(y1 + cell + 0.8)], fill="#07080D")
+                draw.rectangle(
+                    [x1, y1, int(x1 + cell + 0.8), int(y1 + cell + 0.8)],
+                    fill=qr_find if is_finder else qr_mod,
+                )
 
     buf = io.BytesIO()
     img.save(buf, format="PNG", optimize=True)

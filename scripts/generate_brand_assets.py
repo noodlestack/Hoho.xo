@@ -111,11 +111,12 @@ def _draw_qr_plate(draw: ImageDraw.ImageDraw, url: str, cx: int, top_y: int, box
     for r in range(n):
         for c in range(n):
             if grid[r * n + c]:
+                is_finder = (r < 7 and c < 7) or (r < 7 and c >= n - 7) or (r >= n - 7 and c < 7)
                 px0 = int(x0 + (c + quiet) * cell)
                 py0 = int(top_y + (r + quiet) * cell)
                 px1 = int(math.ceil(x0 + (c + quiet + 1) * cell))
                 py1 = int(math.ceil(top_y + (r + quiet + 1) * cell))
-                draw.rectangle([px0, py0, px1, py1], fill=(11, 19, 32))
+                draw.rectangle([px0, py0, px1, py1], fill=(30, 96, 73) if is_finder else (14, 60, 45))
 
 
 def _draw_ascii_tree(draw: ImageDraw.ImageDraw, cx: int, top_y: int, height: int, font_size: int) -> None:
@@ -169,9 +170,9 @@ def _render_card(path: Path, width: int, height: int, subtitle: str) -> None:
     )
     draw.text(
         (width // 2, int(pad + 132 * scale)),
-        "Plant your 3D ASCII holiday tree",
+        "Happy Holidays!",
         fill=TEXT,
-        font=_font(int(48 * scale)),
+        font=_font(int(52 * scale)),
         anchor="mm",
     )
     draw.text(

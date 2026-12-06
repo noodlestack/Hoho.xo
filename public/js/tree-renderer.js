@@ -103,17 +103,8 @@
       });
     }
 
-    for (let i = 0; i < 280; i += 1) {
-      const th = rand() * Math.PI * 2;
-      const rr = 0.22 + rand() * 0.36;
-      pts.push({
-        x: Math.cos(th) * rr, y: rand() * 0.85, z: Math.sin(th) * rr, hFrac: 0.02,
-        qrX: (rand() * 2 - 1) * 0.2, qrZ: (rand() * 2 - 1) * 0.2, qrR: 0.15,
-        nx: Math.cos(th) * 4, ny: 1.5 + rand() * 4, nz: Math.sin(th) * 4,
-        ex: Math.cos(th) * 6, ey: -2 + rand() * 4, ez: Math.sin(th) * 6,
-        kind: "trunk", shade: 1, lightIdx: 0, glyphIdx: 11, phase: rand() * 6,
-      });
-    }
+    // Trunk is now rendered as a sculpted layered walnut cone + festive tree skirt in _drawSolidConiferCore
+    // (eliminates scattered vertical '|' pipe artifacts at the tree base).
     return { pts, lightCount };
   }
 
@@ -258,10 +249,12 @@
       this.showSnow = true;
       this.snowDensity = 1.0;
       this.paused = false;
+      this.hearthOn = false;
       this.showGarland = true;
       this.showOrnaments = true;
       this.ornaments = [];
       this.qrMatrix = null;
+      this.seedKey = "hoho";
 
       const urlSeed = typeof window !== "undefined" && window.location
         ? new URLSearchParams(window.location.search).get("seed")
@@ -285,17 +278,23 @@
       this.lightCount = built.lightCount;
 
       this.svgSprites = new Map();
-      this.ornamentTypes.forEach((o, idx) => {
-        if (!o || !o.svg) return;
-        const img = new Image();
-        img.decoding = "async";
-        img.src = o.svg;
-        img.onload = () => this.svgSprites.set(idx, img);
-      });
+      this._ornLoading = new Set();
+      // Lazy-load only core tree sprites initially (star, gift, snowman) — active ornament SVGs load on demand
+      this._ensureOrnamentSprite(1);
+      this._ensureOrnamentSprite(4);
+      this._ensureOrnamentSprite(10);
 
       this.propSprites = new Map();
       this._propLoading = new Set();
       this._ensurePropsForScenery(this.scenery);
+
+      this.embers = Array.from({ length: 28 }, (_, i) => ({
+        x: 0.12 + ((i * 137) % 760) / 1000,
+        y: 0.65 + ((i * 211) % 350) / 1000,
+        r: 1.4 + (i % 4) * 0.85,
+        vy: 0.055 + (i % 5) * 0.02,
+        phase: i * 1.17,
+      }));
 
       this.rotY = 0;
       this.tiltX = 0.07;
@@ -474,7 +473,9 @@
           if (this.opts.onStarClick) this.opts.onStarClick();
           return;
         }
-        if (this.opts.onStageTap) this.opts.onStageTap();
+        // Subtle celebratory sparkle on empty-sky tap instead of jolting unexpectedly into QR mode
+        const th = this.themes[this.themeId];
+        this.launchFirework(cx, cy, (th && th.swatch) || "#E8BE5A", 14);
       });
       this.canvas.addEventListener("wheel", (e) => {
         e.preventDefault();
@@ -507,6 +508,23 @@
 
     setPaused(flag) {
       this.paused = Boolean(flag);
+    }
+
+    setHearthGlow(flag) {
+      this.hearthOn = Boolean(flag);
+    }
+
+    _ensureOrnamentSprite(idx) {
+      if (!this.ornamentTypes.length) return;
+      const safeIdx = ((idx % this.ornamentTypes.length) + this.ornamentTypes.length) % this.ornamentTypes.length;
+      if (this.svgSprites.has(safeIdx) || this._ornLoading.has(safeIdx)) return;
+      const o = this.ornamentTypes[safeIdx];
+      if (!o || !o.svg) return;
+      this._ornLoading.add(safeIdx);
+      const img = new Image();
+      img.decoding = "async";
+      img.src = o.svg;
+      img.onload = () => this.svgSprites.set(safeIdx, img);
     }
 
     setSnowDensity(val) {
@@ -610,7 +628,11 @@
       if (typeof patch.showSnow === "boolean") this.showSnow = patch.showSnow;
       if (typeof patch.showGarland === "boolean") this.showGarland = patch.showGarland;
       if (typeof patch.showOrnaments === "boolean") this.showOrnaments = patch.showOrnaments;
-      if (Array.isArray(patch.ornaments)) this.ornaments = patch.ornaments;
+      if (Array.isArray(patch.ornaments)) {
+        this.ornaments = patch.ornaments;
+        this.ornaments.forEach((o) => this._ensureOrnamentSprite(o.ornamentType || 0));
+      }
+      if (patch.seedKey) this.seedKey = patch.seedKey;
       if (patch.qrMatrix && patch.qrMatrix !== this.qrMatrix) {
         this.qrMatrix = patch.qrMatrix;
         const built = buildCloud(this.qrMatrix, patch.seedKey || "hoho", this.lowPower);
@@ -929,46 +951,116 @@
         }
 
         if (sc === "village") {
-          const gr = Math.min(w, h) * 0.44 * Math.min(1.3, gs);
-          ctx.strokeStyle = "rgba(246, 242, 233, 0.22)";
-          ctx.lineWidth = 2.5;
+          // Sit Snowglobe dome neatly on a walnut pedestal on the horizon, clear of the top headline
+          const maxTopR = Math.max(96, (baseY - h * 0.19) * 0.51);
+          const gr = Math.min(w * 0.41, maxTopR) * Math.min(1.18, Math.max(0.85, gs));
+          const gcy = baseY - gr + 16 * gs;
+          ctx.strokeStyle = "rgba(246, 242, 233, 0.24)";
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
-          ctx.arc(baseX, cam.cy, gr, 0, Math.PI * 2);
+          ctx.arc(baseX, gcy, gr, Math.PI * 0.88, Math.PI * 2.12);
+          ctx.stroke();
+          // Subtle glass specular rim on top-left
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(baseX, gcy, gr - 6, Math.PI * 1.15, Math.PI * 1.38);
+          ctx.stroke();
+          // Cozy wooden snowglobe base pedestal
+          const pedW = gr * 1.12;
+          const pedH = 18 * gs;
+          const pedGrad = ctx.createLinearGradient(baseX - pedW / 2, baseY, baseX + pedW / 2, baseY);
+          pedGrad.addColorStop(0, "#24150e");
+          pedGrad.addColorStop(0.5, "#4a2c1d");
+          pedGrad.addColorStop(1, "#1e110b");
+          ctx.fillStyle = pedGrad;
+          ctx.beginPath();
+          ctx.roundRect(baseX - pedW / 2, baseY + 4 * gs, pedW, pedH, [6 * gs, 6 * gs, 12 * gs, 12 * gs]);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(232, 190, 90, 0.35)";
+          ctx.lineWidth = 1.2;
           ctx.stroke();
         }
         ctx.restore();
       }
     }
 
-    // Solid Volumetric Shaded Evergreen Core (eliminates hollow/transparent tree look)
+    // Solid Volumetric Shaded Evergreen Core + Sculpted Tapered Walnut Trunk & Festive Skirt
     _drawSolidConiferCore(ctx, theme, cam, explodeFactor) {
-      const vis = (1 - this.morph) * (1 - this.nebula) * (1 - explodeFactor);
+      const morphFade = Math.pow(Math.max(0, 1 - this.morph), 2.5);
+      const vis = morphFade * (1 - this.nebula) * (1 - explodeFactor);
       if (vis < 0.05 || this.growProgress < 0.08) return;
       const isPhosphor = this.shaderMode === "phosphor";
       const isDim = this.shaderMode === "dim";
 
       ctx.save();
-      ctx.globalAlpha = vis * (isDim ? 0.62 : 0.92);
+      ctx.globalAlpha = vis * (isDim ? 0.65 : 0.96);
 
-      // Solid dark-wood trunk core
-      const trunkTopY = cam.cy - ((0.95 - TREE_HEIGHT * 0.48) * cam.cosX) * cam.scale * (18 / (18 - (0.95 - TREE_HEIGHT * 0.48) * cam.sinX));
-      const trunkW = 24 * cam.groundScale;
-      ctx.fillStyle = isPhosphor ? "#072612" : "#3a2417";
+      // Festive scalloped velvet tree skirt sitting cleanly on cam.baseY
+      const skirtRx = 54 * cam.groundScale;
+      const skirtRy = 13 * cam.groundScale;
+      const skirtGrad = ctx.createRadialGradient(cam.cx, cam.baseY - 2 * cam.groundScale, 4, cam.cx, cam.baseY, skirtRx);
+      if (isPhosphor) {
+        skirtGrad.addColorStop(0, "#124d27");
+        skirtGrad.addColorStop(1, "#062110");
+      } else {
+        skirtGrad.addColorStop(0, "#a82c36");
+        skirtGrad.addColorStop(0.76, "#6d1b22");
+        skirtGrad.addColorStop(1, "#3f0e13");
+      }
+      ctx.fillStyle = skirtGrad;
       ctx.beginPath();
-      ctx.roundRect(cam.cx - trunkW / 2, trunkTopY, trunkW, Math.max(8, cam.baseY - trunkTopY + 4), 4);
+      ctx.ellipse(cam.cx, cam.baseY - 1 * cam.groundScale, skirtRx, skirtRy, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = isPhosphor ? "rgba(134, 239, 172, 0.45)" : "rgba(232, 190, 90, 0.62)";
+      ctx.lineWidth = Math.max(1.2, 1.8 * cam.groundScale);
+      ctx.stroke();
+
+      // Neat sculpted tapered walnut trunk (replaces jagged brown '|' sticks!)
+      const trunkTopY = cam.cy - ((1.05 - TREE_HEIGHT * 0.48) * cam.cosX) * cam.scale * (18 / (18 - (1.05 - TREE_HEIGHT * 0.48) * cam.sinX));
+      const trunkBotY = cam.baseY + 1 * cam.groundScale;
+      const topHalf = 11 * cam.groundScale;
+      const botHalf = 16.5 * cam.groundScale;
+      const trunkGrad = ctx.createLinearGradient(cam.cx - botHalf, trunkTopY, cam.cx + botHalf, trunkTopY);
+      if (isPhosphor) {
+        trunkGrad.addColorStop(0, "#051c0d");
+        trunkGrad.addColorStop(0.45, "#0d3d1e");
+        trunkGrad.addColorStop(1, "#04160a");
+      } else {
+        trunkGrad.addColorStop(0, "#2f1b10");
+        trunkGrad.addColorStop(0.38, "#6a4228");
+        trunkGrad.addColorStop(0.68, "#4c2d1b");
+        trunkGrad.addColorStop(1, "#24140b");
+      }
+      ctx.fillStyle = trunkGrad;
+      ctx.beginPath();
+      ctx.moveTo(cam.cx - topHalf, trunkTopY);
+      ctx.lineTo(cam.cx + topHalf, trunkTopY);
+      ctx.lineTo(cam.cx + botHalf, trunkBotY);
+      ctx.quadraticCurveTo(cam.cx, trunkBotY + 5 * cam.groundScale, cam.cx - botHalf, trunkBotY);
+      ctx.closePath();
       ctx.fill();
 
-      // 6 Sculptural Tiered Pine Cones forming a rich opaque interior volume
-      const tiers = 6;
-      const baseCol = isPhosphor ? "#052612" : (theme.foliage[0] || "#143b2a");
-      const midCol = isPhosphor ? "#0b4622" : (theme.foliage[1] || "#1e563f");
+      // Soft warm specular wood-grain highlight along left bark ridge
+      ctx.strokeStyle = isPhosphor ? "rgba(134,239,172,0.16)" : "rgba(255, 222, 180, 0.14)";
+      ctx.lineWidth = Math.max(1, 1.6 * cam.groundScale);
+      ctx.beginPath();
+      ctx.moveTo(cam.cx - topHalf * 0.35, trunkTopY + 3);
+      ctx.lineTo(cam.cx - botHalf * 0.38, trunkBotY - 2);
+      ctx.stroke();
+
+      // 7 Lush Sculpted Scalloped Evergreen Tiers forming a storybook full conifer volume
+      const tiers = 7;
+      const deepCol = isPhosphor ? "#04210f" : (theme.foliage[0] || "#143b2a");
+      const midCol = isPhosphor ? "#0a4520" : (theme.foliage[1] || "#205d44");
+      const hiCol = isPhosphor ? "#166e36" : (theme.foliage[2] || "#2f8461");
       for (let tier = 0; tier < tiers; tier += 1) {
         const fBot = tier / tiers;
-        const fTop = Math.min(1, (tier + 1.32) / tiers);
+        const fTop = Math.min(1, (tier + 1.38) / tiers);
         if (1 - fTop > this.growProgress) continue;
 
-        const yBot = 0.62 + fBot * (TREE_HEIGHT - 0.85);
-        const yTop = 0.62 + fTop * (TREE_HEIGHT - 0.85);
+        const yBot = 0.72 + fBot * (TREE_HEIGHT - 0.9);
+        const yTop = 0.72 + fTop * (TREE_HEIGHT - 0.9);
         const ryBot = (yBot - TREE_HEIGHT * 0.48) * cam.cosX;
         const rzBot = (yBot - TREE_HEIGHT * 0.48) * cam.sinX;
         const ryTop = (yTop - TREE_HEIGHT * 0.48) * cam.cosX;
@@ -978,18 +1070,22 @@
 
         const syBot = cam.cy - ryBot * cam.scale * pBot;
         const syTop = cam.cy - ryTop * cam.scale * pTop;
-        const halfW = TREE_BASE_RADIUS * (1 - fBot * 0.84) * 0.88 * cam.scale * pBot;
+        const halfW = TREE_BASE_RADIUS * (1 - fBot * 0.85) * 0.96 * cam.scale * pBot;
 
         const tg = ctx.createLinearGradient(cam.cx - halfW, syTop, cam.cx + halfW, syBot);
-        tg.addColorStop(0, baseCol);
-        tg.addColorStop(0.5, midCol);
-        tg.addColorStop(1, "#06110d");
+        tg.addColorStop(0, deepCol);
+        tg.addColorStop(0.42, hiCol);
+        tg.addColorStop(0.72, midCol);
+        tg.addColorStop(1, "#06120d");
         ctx.fillStyle = tg;
 
+        // Soft scalloped bough curve along bottom of each tier
         ctx.beginPath();
         ctx.moveTo(cam.cx, syTop);
-        ctx.lineTo(cam.cx + halfW, syBot);
-        ctx.quadraticCurveTo(cam.cx, syBot + 14 * cam.groundScale, cam.cx - halfW, syBot);
+        ctx.quadraticCurveTo(cam.cx + halfW * 0.62, syTop + (syBot - syTop) * 0.56, cam.cx + halfW, syBot);
+        ctx.quadraticCurveTo(cam.cx + halfW * 0.52, syBot + 11 * cam.groundScale, cam.cx, syBot + 15 * cam.groundScale);
+        ctx.quadraticCurveTo(cam.cx - halfW * 0.52, syBot + 11 * cam.groundScale, cam.cx - halfW, syBot);
+        ctx.quadraticCurveTo(cam.cx - halfW * 0.62, syTop + (syBot - syTop) * 0.56, cam.cx, syTop);
         ctx.closePath();
         ctx.fill();
       }
@@ -1250,8 +1346,42 @@
         ctx.restore();
       }
 
-      // Interactive Ornaments with 16 MIT SVG Sprites
+      // Living Fireplace Hearth Glow & Rising Golden Embers (activated by Hearth button!)
+      if (this.hearthOn && this.morph < 0.85) {
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        const flicker = 0.84 + 0.16 * Math.sin(t * 6.7) * Math.sin(t * 2.9);
+        const hearthGrad = ctx.createRadialGradient(w * 0.5, h * 1.02, 20, w * 0.5, h * 0.92, Math.max(w, h) * 0.54);
+        hearthGrad.addColorStop(0, `rgba(255, 168, 76, ${(0.34 * flicker).toFixed(3)})`);
+        hearthGrad.addColorStop(0.45, `rgba(232, 108, 48, ${(0.15 * flicker).toFixed(3)})`);
+        hearthGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = hearthGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        for (let i = 0; i < this.embers.length; i += 1) {
+          const em = this.embers[i];
+          if (!this.reducedMotion && !this.paused) {
+            em.y -= em.vy * dt;
+            if (em.y < 0.34) {
+              em.y = 0.98;
+              em.x = 0.15 + ((i * 193 + t * 17) % 700) / 1000;
+            }
+          }
+          const ex = em.x * w + Math.sin(t * 2.2 + em.phase) * 14;
+          const ey = em.y * h;
+          const lifeA = Math.min(1, (em.y - 0.34) / 0.25) * Math.min(1, (1 - em.y) / 0.12);
+          ctx.globalAlpha = Math.max(0, lifeA * 0.85 * flicker);
+          ctx.fillStyle = i % 3 === 0 ? "#FFE299" : "#FF9642";
+          ctx.beginPath();
+          ctx.arc(ex, ey, em.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Interactive Ornaments with Lazy-Loaded MIT SVG Sprites + Mobile Label Collision Avoidance
       this.hitOrnaments = [];
+      const placedLabels = [];
       if (this.showOrnaments && this.morph < 0.55 && this.nebula < 0.5 && this.ornaments.length) {
         const projected = [];
         for (let i = 0; i < this.ornaments.length; i += 1) {
@@ -1321,20 +1451,34 @@
           if (isHover || orn.badge) {
             const label = orn.badge || `#${orn.seq}`;
             ctx.rotate(-sway);
-            ctx.font = '500 10px "JetBrains Mono", monospace';
-            const tw = ctx.measureText(label).width + 14;
-            ctx.fillStyle = "rgba(11, 13, 20, 0.9)";
+            ctx.font = '600 10.5px "Nunito", system-ui, sans-serif';
+            const tw = ctx.measureText(label).width + 16;
+            const lh = 20;
+            let lx = Math.max(10, Math.min(w - tw - 10, item.x - tw / 2));
+            let ly = item.y + drawR + 5;
+            // Nudge vertically if overlapping an already-placed badge pill (fixes 375px mobile pile-up)
+            for (let pass = 0; pass < 4; pass += 1) {
+              const collides = placedLabels.some((r) =>
+                lx < r.x + r.w + 4 && lx + tw + 4 > r.x && ly < r.y + r.h + 4 && ly + lh + 4 > r.y
+              );
+              if (!collides) break;
+              ly += pass % 2 === 0 ? 24 : -46;
+            }
+            const relX = lx - item.x;
+            const relY = ly - item.y;
+            ctx.fillStyle = "rgba(11, 14, 23, 0.92)";
             ctx.beginPath();
-            ctx.roundRect(-tw / 2, drawR + 4, tw, 18, 9);
+            ctx.roundRect(relX, relY, tw, lh, 10);
             ctx.fill();
-            ctx.strokeStyle = isHover ? "#E8BE5A" : "rgba(246,242,233,0.14)";
+            ctx.strokeStyle = isHover ? "#E8BE5A" : "rgba(246,242,233,0.18)";
             ctx.lineWidth = 1;
             ctx.stroke();
             ctx.fillStyle = isHover ? "#E8BE5A" : "#F6F2E9";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText(label, 0, drawR + 13);
-            labelRect = { x: item.x - tw / 2, y: item.y + drawR + 4, w: tw, h: 18 };
+            ctx.fillText(label, relX + tw / 2, relY + lh / 2 + 0.5);
+            labelRect = { x: lx, y: ly, w: tw, h: lh };
+            placedLabels.push(labelRect);
           }
           ctx.restore();
           this.hitOrnaments.push({ x: item.x, y: item.y, r: drawR, labelRect, ornament: orn });
@@ -1387,26 +1531,40 @@
         ctx.restore();
       }
 
-      // Scannable QR Plate Overlay
-      if (this.morph > 0.72 && this.qrMatrix && this.qrMatrix.grid) {
-        const a = Math.min(1, (this.morph - 0.72) / 0.28);
+      // Scannable Theme-Matched QR Plate Overlay (>12:1 WCAG contrast on warm snow quiet zone)
+      if (this.morph > 0.68 && this.qrMatrix && this.qrMatrix.grid) {
+        const a = Math.min(1, (this.morph - 0.68) / 0.3);
         const s = this.qrMatrix.size;
-        const pad = Math.round(qrPlateSize * 0.11);
+        const pad = Math.round(qrPlateSize * 0.115);
+        const footerH = Math.round(qrPlateSize * 0.085);
+        const plateH = qrPlateSize + footerH;
         const cell = (qrPlateSize - pad * 2) / s;
         const left = cx - qrPlateSize / 2;
-        const top = cy - qrPlateSize / 2;
+        const top = cy - plateH / 2;
+        const qrModCol = isPhosphor ? "#06361A" : (theme.qrModule || "#0E3C2D");
+        const qrFindCol = isPhosphor ? "#0D5E2E" : (theme.qrFinderDark || "#1E6049");
+        const borderCol = isPhosphor ? "#4ADE80" : (theme.swatch || "#E8BE5A");
 
         ctx.save();
         ctx.globalAlpha = a;
+        // Soft theme halo behind QR card
+        ctx.shadowColor = borderCol + "45";
+        ctx.shadowBlur = 28;
         ctx.fillStyle = "#FAF5EB";
         ctx.beginPath();
-        ctx.roundRect(left, top, qrPlateSize, qrPlateSize, 20);
+        ctx.roundRect(left, top, qrPlateSize, plateH, 24);
         ctx.fill();
+        ctx.shadowBlur = 0;
 
-        ctx.fillStyle = "#07080D";
+        ctx.strokeStyle = borderCol;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
         for (let r = 0; r < s; r += 1) {
           for (let c = 0; c < s; c += 1) {
             if (this.qrMatrix.grid[r * s + c] === 1) {
+              const isFinder = (r < 7 && c < 7) || (r < 7 && c >= s - 7) || (r >= s - 7 && c < 7);
+              ctx.fillStyle = isFinder ? qrFindCol : qrModCol;
               ctx.fillRect(
                 Math.floor(left + pad + c * cell),
                 Math.floor(top + pad + r * cell),
@@ -1416,6 +1574,13 @@
             }
           }
         }
+        // Clean themed caption well outside the 4-module QR quiet zone
+        ctx.fillStyle = qrModCol;
+        ctx.font = `600 ${Math.max(12, Math.round(qrPlateSize * 0.042))}px "Fredoka", "Nunito", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const tag = this.seedKey && this.seedKey !== "hoho" ? `@${this.seedKey} · scan to hang a letter` : "Scan to visit Hoho.xo";
+        ctx.fillText(tag, cx, top + qrPlateSize + footerH * 0.34);
         ctx.restore();
       }
 

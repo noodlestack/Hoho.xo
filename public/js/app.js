@@ -215,6 +215,8 @@
     });
     const qrBtn = $("btn-stage-qr");
     if (qrBtn) qrBtn.textContent = mode === "qr" ? "Tree" : "QR";
+    const qrDlBtn = $("btn-stage-qr-dl");
+    if (qrDlBtn) qrDlBtn.hidden = mode !== "qr";
     if (window.HohoAudio) window.HohoAudio.playCue("qr");
     if (mode === "qr" && !state.qrMatrix) refreshQrMatrix();
     syncRenderer();
@@ -510,6 +512,11 @@
     if ($("input-handle")) $("input-handle").value = "";
     if ($("input-password")) $("input-password").value = "";
     if ($("auth-error")) $("auth-error").hidden = true;
+    if ($("handle-avail-hint")) {
+      $("handle-avail-hint").hidden = true;
+      $("handle-avail-hint").textContent = "";
+      $("handle-avail-hint").className = "field-hint handle-avail";
+    }
     updateHandlePreview("");
   }
 
@@ -572,6 +579,13 @@
         return;
       }
     }
+    if (!activeModalId && (e.key === "q" || e.key === "Q") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
+      if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+        setViewMode(state.viewMode === "qr" ? "front" : "qr");
+        return;
+      }
+    }
     if (e.key === "Tab" && activeModalId) {
       const modal = $(activeModalId);
       if (!modal || modal.hidden) return;
@@ -596,6 +610,14 @@
   if ($("btn-more-reset")) $("btn-more-reset").addEventListener("click", () => { renderer.resetCamera(); closeModal("more-modal"); });
   if ($("btn-more-explode")) $("btn-more-explode").addEventListener("click", () => { closeModal("more-modal"); renderer.triggerExplode(); showToast("Tree scattered — reassembling"); });
   if ($("btn-more-fireworks")) $("btn-more-fireworks").addEventListener("click", () => { closeModal("more-modal"); renderer.launchRocketFirework(renderer.cssW * 0.4, renderer.cssH * 0.24); renderer.launchRocketFirework(renderer.cssW * 0.65, renderer.cssH * 0.2); if (window.HohoAudio) window.HohoAudio.playCue("firework"); });
+  if ($("btn-more-hearth")) {
+    $("btn-more-hearth").addEventListener("click", () => {
+      if (window.HohoAudio) {
+        window.HohoAudio.toggleFireplace();
+        showToast($("btn-more-hearth").getAttribute("aria-pressed") === "true" ? "Cozy hearth glow & crackle on" : "Hearth off");
+      }
+    });
+  }
   if ($("btn-more-pause")) {
     $("btn-more-pause").addEventListener("click", () => {
       state.paused = !state.paused;
@@ -603,7 +625,23 @@
       const b = $("btn-more-pause");
       b.setAttribute("aria-pressed", String(state.paused));
       b.textContent = state.paused ? "Resume motion" : "Pause motion";
+      savePrefs({ paused: state.paused });
       showToast(state.paused ? "Tree motion paused" : "Tree motion resumed");
+    });
+  }
+  if ($("btn-stage-qr-dl")) {
+    $("btn-stage-qr-dl").addEventListener("click", async () => {
+      if (!window.HohoShare || !window.HohoShare.renderStandaloneQrPng) return;
+      try {
+        if (!state.qrMatrix) await refreshQrMatrix();
+        const th = BOOT.themes[state.config.themeId] || BOOT.themes.fairy;
+        const url = await window.HohoShare.renderStandaloneQrPng(state.qrMatrix, state.handle || "hoho", th);
+        if (!url) { showToast("QR code not ready yet"); return; }
+        window.HohoShare.downloadDataUrl(url, `hoho-${state.handle || "tree"}-qr.png`);
+        showToast("Theme-matched QR PNG downloaded");
+      } catch (_) {
+        showToast("Could not export QR image");
+      }
     });
   }
   if ($("btn-more-snapshot")) {
@@ -650,12 +688,23 @@
     if ($("input-snow-density")) $("input-snow-density").value = String(state.snowDensity);
     if ($("snow-density-label")) $("snow-density-label").textContent = `${Math.round(state.snowDensity * 100)}%`;
   }
+  if (typeof SAVED_PREFS.paused === "boolean" && SAVED_PREFS.paused) {
+    state.paused = true;
+    if (renderer.setPaused) renderer.setPaused(true);
+    if ($("btn-more-pause")) {
+      $("btn-more-pause").setAttribute("aria-pressed", "true");
+      $("btn-more-pause").textContent = "Resume motion";
+    }
+  }
 
-  // Audio, Reverb & Fireplace Controls (with full aria-pressed — BUG-04)
+  // Audio, Reverb & Living Fireplace Hearth Controls (with full aria-pressed & visual ember sync)
   if (window.HohoAudio) {
     if (SAVED_PREFS.audioMode) window.HohoAudio.setMode(SAVED_PREFS.audioMode);
+    if (typeof SAVED_PREFS.volume === "number" && window.HohoAudio.setVolume) window.HohoAudio.setVolume(SAVED_PREFS.volume);
+    if (SAVED_PREFS.muted && window.HohoAudio.toggleMute) window.HohoAudio.toggleMute();
     const musicBtn = $("btn-music-toggle");
     const fireBtn = $("btn-fire-toggle");
+    const moreFireBtn = $("btn-more-hearth");
     const musicLabel = $("music-label");
     const optFire = $("opt-fireplace");
     const muteBtn = $("btn-audio-mute");
@@ -671,6 +720,11 @@
         fireBtn.classList.toggle("is-playing", snap.fireOn);
         fireBtn.setAttribute("aria-pressed", String(snap.fireOn));
       }
+      if (moreFireBtn) {
+        moreFireBtn.setAttribute("aria-pressed", String(snap.fireOn));
+        moreFireBtn.textContent = snap.fireOn ? "Hearth on" : "Cozy hearth";
+      }
+      if (renderer.setHearthGlow) renderer.setHearthGlow(snap.fireOn);
       if (optFire) optFire.checked = snap.fireOn;
       if (muteBtn) {
         muteBtn.setAttribute("aria-pressed", String(Boolean(snap.muted)));
@@ -685,14 +739,14 @@
       renderPlaylist(snap);
     });
 
-    if (muteBtn) muteBtn.addEventListener("click", () => { if (window.HohoAudio.toggleMute) window.HohoAudio.toggleMute(); });
-    if (volSlider) volSlider.addEventListener("input", (e) => { if (window.HohoAudio.setVolume) window.HohoAudio.setVolume(parseFloat(e.target.value)); });
+    if (muteBtn) muteBtn.addEventListener("click", () => { if (window.HohoAudio.toggleMute) { window.HohoAudio.toggleMute(); savePrefs({ muted: muteBtn.getAttribute("aria-pressed") === "true" }); } });
+    if (volSlider) volSlider.addEventListener("input", (e) => { const v = parseFloat(e.target.value); if (window.HohoAudio.setVolume) window.HohoAudio.setVolume(v); savePrefs({ volume: v }); });
 
     if (musicBtn) musicBtn.addEventListener("click", () => window.HohoAudio.toggle());
     if (fireBtn) {
       fireBtn.addEventListener("click", () => {
         window.HohoAudio.toggleFireplace();
-        showToast(fireBtn.classList.contains("is-playing") ? "Fireplace hearth on" : "Fireplace off");
+        showToast(fireBtn.classList.contains("is-playing") ? "Cozy hearth glow & crackle on" : "Hearth off");
       });
     }
     if (optFire) optFire.addEventListener("change", () => window.HohoAudio.toggleFireplace());
@@ -778,6 +832,11 @@
     envStage.hidden = false;
     paper.hidden = true;
     actions.hidden = true;
+    if ($("letter-body")) $("letter-body").classList.remove("is-hand");
+    if ($("btn-letter-handwriting")) {
+      $("btn-letter-handwriting").setAttribute("aria-pressed", "false");
+      $("btn-letter-handwriting").textContent = "Handwriting";
+    }
 
     if (!isDemo && msg.sealed) {
       envHint.textContent = "🔒 Sealed until Christmas Day (Dec 25) — disable Christmas Lock in Settings to open early.";
@@ -867,8 +926,29 @@
     });
 
     const handleInp = $("input-handle");
+    let handleCheckTimer = null;
     if (handleInp) {
-      handleInp.addEventListener("input", () => updateHandlePreview(handleInp.value));
+      handleInp.addEventListener("input", () => {
+        updateHandlePreview(handleInp.value);
+        const hint = $("handle-avail-hint");
+        if (!hint) return;
+        clearTimeout(handleCheckTimer);
+        const raw = (handleInp.value || "").trim().toLowerCase().replace(/^@/, "");
+        if (state.authTab !== "register" || raw.length < 3) {
+          hint.hidden = true;
+          return;
+        }
+        handleCheckTimer = setTimeout(async () => {
+          try {
+            const r = await fetch(`/api/handles/check?handle=${encodeURIComponent(raw)}`);
+            const d = await r.json();
+            if (!r.ok || !d.ok) return;
+            hint.textContent = d.reason || "";
+            hint.className = `field-hint handle-avail ${d.available ? "is-ok" : "is-taken"}`;
+            hint.hidden = false;
+          } catch (_) {}
+        }, 320);
+      });
     }
 
     if ($("auth-form")) {
@@ -1049,7 +1129,7 @@
         try {
           if (!state.qrMatrix) await refreshQrMatrix();
           const th = BOOT.themes[state.config.themeId] || BOOT.themes.fairy;
-          const url = await window.HohoShare.renderStandaloneQrPng(state.qrMatrix, state.handle, th.swatch);
+          const url = await window.HohoShare.renderStandaloneQrPng(state.qrMatrix, state.handle, th);
           if (!url) { showToast("QR code not ready yet"); return; }
           window.HohoShare.downloadDataUrl(url, `hoho-${state.handle}-qr.png`);
           showToast("Standalone QR PNG downloaded");
@@ -1081,7 +1161,7 @@
         const isHand = body.classList.toggle("is-hand");
         const btn = $("btn-letter-handwriting");
         btn.setAttribute("aria-pressed", String(isHand));
-        btn.textContent = isHand ? "Serif font" : "Handwriting";
+        btn.textContent = isHand ? "Rounded font" : "Handwriting";
       });
     }
     if ($("btn-letter-story")) {

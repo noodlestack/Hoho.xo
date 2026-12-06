@@ -122,6 +122,24 @@ def _broadcast_ornament_drop(handle: str, ornament: dict[str, Any]) -> None:
             pass
 
 
+@router.get("/api/handles/check")
+async def api_check_handle(request: Request, handle: str = "") -> JSONResponse:
+    ip_hash = get_client_ip_hash(request)
+    rl = await check_rate_limit(f"hcheck:{ip_hash}", limit=60, window_sec=60)
+    if not rl["allowed"]:
+        return JSONResponse({"ok": False, "error": "Too many checks. Please pause a moment."}, status_code=429)
+    raw = (handle or "").strip().lstrip("@").lower()
+    if len(raw) < 3:
+        return JSONResponse({"ok": True, "available": False, "reason": "At least 3 characters (letters, numbers, _)."})
+    clean = parse_handle(raw)
+    if not clean:
+        return JSONResponse({"ok": True, "available": False, "reason": "Use 3–20 lowercase letters, numbers, or _ (no reserved words)."})
+    meta = await get_tree_meta(clean)
+    if meta:
+        return JSONResponse({"ok": True, "available": False, "handle": clean, "reason": f"@{clean} is already planted."})
+    return JSONResponse({"ok": True, "available": True, "handle": clean, "reason": f"@{clean} is available"})
+
+
 @router.get("/api/health")
 async def api_health() -> JSONResponse:
     kv = is_kv_configured()

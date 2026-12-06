@@ -168,28 +168,29 @@
     fireGain.gain.value = 0.16;
     src.connect(lp);
     lp.connect(fireGain);
-    fireGain.connect(c.destination);
+    fireGain.gain.value = 0.28;
+    fireGain.connect(masterGain || c.destination);
     src.start();
     fireNode = src;
     fireOn = true;
 
-    // Gentle wood ember crackle pops
+    // Gentle wood ember crackle pops (routed through masterGain so volume & mute work!)
     fireTimer = setInterval(() => {
       if (!fireOn || !ctx || document.hidden) return;
-      if (Math.random() > 0.55) return;
+      if (Math.random() > 0.62) return;
       const now = ctx.currentTime;
       const pop = ctx.createOscillator();
       const pg = ctx.createGain();
       pop.type = "triangle";
-      pop.frequency.setValueAtTime(900 + Math.random() * 1900, now);
-      pop.frequency.exponentialRampToValueAtTime(140, now + 0.025);
-      pg.gain.setValueAtTime(0.022 + Math.random() * 0.03, now);
-      pg.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+      pop.frequency.setValueAtTime(850 + Math.random() * 1950, now);
+      pop.frequency.exponentialRampToValueAtTime(130, now + 0.028);
+      pg.gain.setValueAtTime(0.036 + Math.random() * 0.04, now);
+      pg.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
       pop.connect(pg);
-      pg.connect(ctx.destination);
+      pg.connect(masterGain || ctx.destination);
       pop.start(now);
-      pop.stop(now + 0.03);
-    }, 180);
+      pop.stop(now + 0.035);
+    }, 170);
     emit();
   }
 

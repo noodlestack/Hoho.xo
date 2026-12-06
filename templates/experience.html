@@ -40,44 +40,52 @@
 
       <div class="stage-header-right">
         <button type="button" id="btn-music-toggle" class="pill-btn" aria-pressed="false" aria-label="Play holiday carols">
-          <svg id="music-svg" class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-          <span id="music-label" class="hide-xs">Carols</span>
+          <svg id="music-svg" class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.25 17.5V6L19.25 3.75V15.5"/><circle cx="5.5" cy="17.5" r="2.75"/><circle cx="16.5" cy="15.5" r="2.75"/></svg>
+          <span id="music-label" class="hide-sm">Carols</span>
         </button>
-        <button type="button" id="btn-fire-toggle" class="pill-btn is-icon" aria-pressed="false" aria-label="Toggle fireplace crackle" title="Fireplace hearth">
-          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12c2-2.96 0-7-1-8 0 3.038-1.773 4.741-3 6-1.226 1.26-2 3.24-2 5a6 6 0 1 0 12 0c0-1.532-1.056-3.94-2-5-1.786 3-2.791 3-4 2z"/></svg>
+        <button type="button" id="btn-fire-toggle" class="pill-btn hide-xs" aria-pressed="false" aria-label="Toggle cozy hearth glow and crackle" title="Cozy hearth glow & crackle">
+          <svg class="ui-icon flame-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.75 15A6.25 6.25 0 0 0 18.25 15A14.84 14.84 0 0 0 12 2.9A14.84 14.84 0 0 0 5.75 15Z"/><path d="M9.55 15.8A2.45 2.45 0 0 0 14.45 15.8A8.33 8.33 0 0 0 12 9.9A8.33 8.33 0 0 0 9.55 15.8Z"/></svg>
+          <span class="hide-md">Hearth</span>
         </button>
         <button type="button" id="btn-playlist-open" class="pill-btn" aria-label="Open Spotify and music box" title="Spotify & Music Box">
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 10.5c2.8-.8 5.8-.5 8 .8"/><path d="M8.8 13.5c2.2-.6 4.6-.4 6.4.6"/><path d="M9.6 16.3c1.6-.4 3.4-.3 4.8.4"/></svg>
-          <span class="hide-xs" id="spotify-pill-label">Spotify</span>
+          <span class="hide-sm" id="spotify-pill-label">Spotify</span>
         </button>
         {% if mode == "visitor" %}
         <a href="/" class="pill-btn is-gold">Plant yours</a>
         {% else %}
-        <button type="button" id="btn-header-google" class="pill-btn" hidden aria-label="Continue with Google">
+        <button type="button" id="btn-header-google" class="pill-btn hide-xs" hidden aria-label="Continue with Google">
           <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.5c-.2 1.2-1 2.3-2.1 3v2.5h3.4c2-1.8 3-4.5 3-7.3z"/><path fill="#34A853" d="M12 22c2.8 0 5.1-.9 6.8-2.5l-3.4-2.5c-.9.6-2.1 1-3.4 1-2.6 0-4.9-1.8-5.7-4.2H2.8v2.6C4.5 19.8 8 22 12 22z"/><path fill="#FBBC05" d="M6.3 13.8c-.2-.6-.3-1.2-.3-1.8s.1-1.2.3-1.8V7.6H2.8C2.1 9 1.8 10.5 1.8 12s.3 3 1 4.4l3.5-2.6z"/><path fill="#EA4335" d="M12 6c1.5 0 2.9.5 3.9 1.5l2.9-2.9C17.1 3 14.8 2 12 2 8 2 4.5 4.2 2.8 7.6l3.5 2.6C7.1 7.8 9.4 6 12 6z"/></svg>
-          <span class="hide-xs" id="header-google-label">Google</span>
+          <span class="hide-md" id="header-google-label">Google</span>
         </button>
         <button type="button" id="btn-landing-login" class="pill-btn">Log in</button>
-        <a id="btn-visitor-preview" href="/" target="_blank" rel="noopener noreferrer" class="pill-btn" hidden>Visitor ↗</a>
+        <a id="btn-visitor-preview" href="/" target="_blank" rel="noopener noreferrer" class="pill-btn hide-xs" hidden>Visitor</a>
         <button type="button" id="btn-mail-open" class="pill-btn is-gold" hidden>
           Mail (<span id="mail-count-badge">0</span>)
         </button>
         {% endif %}
+        <button type="button" id="btn-more-open" class="pill-btn is-icon" aria-label="More controls, hearth, zoom, support, and legal links" title="More controls & info">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2" fill="currentColor"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2" fill="currentColor"/></svg>
+        </button>
       </div>
     </header>
 
     <div class="stage-container" id="stage-container">
-      <canvas id="tree-canvas" class="tree-canvas"></canvas>
-      <div id="stage-toast" class="toast-banner" role="status" aria-live="polite" hidden></div>
+      <canvas id="tree-canvas" class="tree-canvas" role="img" aria-label="Interactive 3D holiday tree. Drag to orbit, scroll or pinch to zoom, click ornaments to read letters."></canvas>
+      <div id="stage-toast" class="toast-banner" role="status" aria-live="polite" aria-atomic="true" hidden></div>
       <button type="button" id="btn-restore-ui" class="pill-btn restore-ui-btn" hidden>Show controls (Esc)</button>
+      <button type="button" id="btn-stage-qr-dl" class="pill-btn is-gold stage-qr-dl" hidden>
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M4.5 19.5h15"/></svg>
+        <span>Download QR PNG</span>
+      </button>
 
-      <!-- Keyboard & Screen-Reader Accessible Ornament List (mirrors canvas ornaments — BUG-06) -->
+      <!-- Keyboard & Screen-Reader Accessible Ornament List (mirrors canvas ornaments) -->
       <nav id="accessible-ornaments" class="sr-ornaments-nav" aria-label="Tree ornaments and sample letters"></nav>
 
-      <!-- Zero-Box Unobstructed Whisper Caption (never blocks the tree) -->
+      <!-- Clean Unobstructed Festive Greeting Caption -->
       {% if mode == "studio" %}
-      <div id="landing-hero" class="landing-whisper" aria-label="Hoho.xo introduction">
-        <h1 class="whisper-title">Plant your 3D ASCII holiday tree</h1>
+      <div id="landing-hero" class="landing-whisper" aria-label="Hoho.xo greeting">
+        <h1 class="whisper-title">Happy Holidays!</h1>
         <p class="whisper-sub">Share one QR or bio link · Unfold secret letters on Christmas</p>
       </div>
       {% endif %}
@@ -85,19 +93,26 @@
 
     <footer class="stage-footer">
       <div class="stage-footer-left">
-        <div class="zoom-bar" role="group" aria-label="Zoom controls">
+        <div class="zoom-bar hide-md" role="group" aria-label="Zoom controls">
           <button type="button" id="btn-zoom-out" class="zoom-btn" aria-label="Zoom out">−</button>
           <span id="zoom-pct" class="zoom-pct">100%</span>
           <button type="button" id="btn-zoom-in" class="zoom-btn" aria-label="Zoom in">+</button>
           <button type="button" id="btn-zoom-reset" class="zoom-btn" aria-label="Reset camera">↺</button>
         </div>
-        <span id="telemetry-pill" class="telemetry-pill hide-md" aria-hidden="true">Measuring…</span>
         {% if mode == "studio" %}
         <div id="landing-legal-dock" class="dock-legal hide-md">
-          <button type="button" class="link-btn" id="btn-landing-support">Support</button>
-          <span>·</span>
+          <button type="button" class="kofi-pill-btn" id="btn-landing-support" aria-label="Support Hoho.xo on Ko-fi">
+            <svg class="ui-icon kofi-cup-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4.75 10.1C4.75 9.54 4.75 9.19 4.97 8.97C5.19 8.75 5.54 8.75 6.1 8.75H13.9C14.46 8.75 14.81 8.75 15.03 8.97C15.25 9.19 15.25 9.54 15.25 10.1V11C15.25 12.82 15.25 14.35 14.3 15.3C13.35 16.25 11.82 16.25 10 16.25C8.19 16.25 6.65 16.25 5.7 15.3C4.75 14.35 4.75 12.82 4.75 11Z"/>
+              <path d="M15.25 10H16A3 3 0 0 1 19 13A3 3 0 0 1 16 16H15.25"/>
+              <path d="M3.75 20H20.25"/>
+              <path class="steam-1" d="M8 3.75V5.75"/>
+              <path class="steam-2" d="M12 3.75V5.75"/>
+            </svg>
+            <span>Ko-fi</span>
+          </button>
           <a href="/privacy">Privacy</a>
-          <span>·</span>
+          <span aria-hidden="true">·</span>
           <a href="/terms">Terms</a>
         </div>
         {% endif %}
@@ -108,14 +123,16 @@
         <button type="button" id="btn-hero-plant" class="pill-btn is-gold">Plant your tree</button>
         <button type="button" id="btn-hero-demo" class="pill-btn">Demo letter</button>
         {% endif %}
-        <button type="button" id="btn-stage-qr" class="pill-btn">QR</button>
+        <button type="button" id="btn-stage-qr" class="pill-btn hide-xs">QR</button>
       </div>
 
       <div class="stage-footer-right">
-        <button type="button" id="btn-env-open" class="pill-btn" title="Choose winter environment"><span class="hide-xs">World: </span><span id="env-cycle-label">Arctic Aurora</span></button>
-        <button type="button" id="btn-explode" class="pill-btn hide-xs" title="Burst and reassemble tree">Explode</button>
-        <button type="button" id="btn-fireworks" class="pill-btn hide-xs" title="Launch rocket fireworks">Fireworks</button>
-        <button type="button" id="btn-more-open" class="pill-btn is-icon show-compact" aria-label="More controls, zoom, support, and legal links" title="More controls &amp; info">⋯</button>
+        <button type="button" id="btn-env-open" class="pill-btn" title="Choose winter world">
+          <svg class="ui-icon hide-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L5.5 11.5h4L4.5 18h15l-5-6.5h4L12 3z"/><path d="M12 18v3.5"/></svg>
+          <span id="env-cycle-label">Arctic Aurora</span>
+        </button>
+        <button type="button" id="btn-explode" class="pill-btn hide-md" title="Scatter and reassemble tree">Scatter</button>
+        <button type="button" id="btn-fireworks" class="pill-btn hide-md" title="Launch festive fireworks">Fireworks</button>
       </div>
     </footer>
   </section>
@@ -370,9 +387,17 @@
       {% endif %}
 
       <footer class="panel-footer">
-        <span>noodlestack · Hoho.xo</span>
+        <button type="button" class="kofi-pill-btn" id="btn-support-open" aria-label="Support Hoho.xo on Ko-fi">
+          <svg class="ui-icon kofi-cup-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.75 10.1C4.75 9.54 4.75 9.19 4.97 8.97C5.19 8.75 5.54 8.75 6.1 8.75H13.9C14.46 8.75 14.81 8.75 15.03 8.97C15.25 9.19 15.25 9.54 15.25 10.1V11C15.25 12.82 15.25 14.35 14.3 15.3C13.35 16.25 11.82 16.25 10 16.25C8.19 16.25 6.65 16.25 5.7 15.3C4.75 14.35 4.75 12.82 4.75 11Z"/>
+            <path d="M15.25 10H16A3 3 0 0 1 19 13A3 3 0 0 1 16 16H15.25"/>
+            <path d="M3.75 20H20.25"/>
+            <path class="steam-1" d="M8 3.75V5.75"/>
+            <path class="steam-2" d="M12 3.75V5.75"/>
+          </svg>
+          <span>Support on Ko-fi</span>
+        </button>
         <div class="panel-footer-links">
-          <button type="button" class="link-btn" id="btn-support-open">Support</button>
           {% if mode == "visitor" %}
           <button type="button" class="link-btn" id="btn-report-tree">Report</button>
           {% endif %}
@@ -415,9 +440,10 @@
         <span>Choose your @handle</span>
         <div class="handle-input-wrap">
           <span class="handle-at">@</span>
-          <input type="text" id="input-handle" maxlength="20" placeholder="mia_2026" autocomplete="username" required />
+          <input type="text" id="input-handle" maxlength="20" placeholder="mia_2026" autocomplete="username" spellcheck="false" required />
         </div>
         <small class="field-hint">Friends message you at: <code id="handle-preview-url" class="handle-preview-code"><span class="nowrap-domain">hoho-xo.vercel.app</span><wbr>/t/your_handle</code></small>
+        <small id="handle-avail-hint" class="field-hint handle-avail" aria-live="polite" hidden></small>
       </label>
       <label class="field">
         <span id="label-password">Create a password (min 6 characters)</span>
@@ -444,7 +470,7 @@
         <h2 id="mail-modal-title">Your Holiday Mail</h2>
         <p class="mono-sub" id="mail-modal-sub">0 letters</p>
       </div>
-      <div class="btn-row">
+      <div class="modal-head-actions">
         <button type="button" id="btn-mark-all-read" class="btn btn-sm">Mark all read</button>
         <button type="button" class="icon-btn" data-close-modal="mail-modal" aria-label="Close">✕</button>
       </div>
@@ -459,7 +485,7 @@
   <div class="modal-card modal-letter" role="dialog" aria-modal="true" aria-labelledby="letter-title">
     <div class="modal-head">
       <span class="mono-sub" id="letter-title">Holiday Letter</span>
-      <div class="btn-row">
+      <div class="modal-head-actions">
         <button type="button" id="btn-letter-handwriting" class="btn btn-sm" aria-pressed="false">Handwriting</button>
         <button type="button" class="icon-btn" data-close-modal="letter-modal" aria-label="Close">✕</button>
       </div>
@@ -488,7 +514,7 @@
       <p class="letter-signoff" id="letter-signoff">— Warmly, A Secret Holiday Friend</p>
     </article>
 
-    <div class="btn-row" id="letter-actions" hidden>
+    <div class="letter-actions-row" id="letter-actions" hidden>
       <button type="button" id="btn-letter-story" class="btn btn-primary">Download 9:16 Story PNG</button>
       <button type="button" id="btn-letter-print" class="btn btn-ghost">Print / PDF</button>
       <button type="button" id="btn-letter-delete" class="btn btn-danger">Delete</button>
@@ -503,7 +529,7 @@
       <h2 id="share-modal-title">Export Share Card, Video &amp; Wallpaper</h2>
       <button type="button" class="icon-btn" data-close-modal="share-modal" aria-label="Close">✕</button>
     </div>
-    <div class="seg-tabs">
+    <div class="seg-tabs export-fmt-tabs">
       <button type="button" class="seg-tab" data-export-fmt="story" aria-selected="true">9:16 Reels</button>
       <button type="button" class="seg-tab" data-export-fmt="post" aria-selected="false">4:5 Post</button>
       <button type="button" class="seg-tab" data-export-fmt="square" aria-selected="false">1:1 Square</button>
@@ -632,9 +658,12 @@
     </div>
     <div class="btn-row">
       <button type="button" id="btn-more-fireworks" class="btn btn-ghost">Fireworks</button>
-      <button type="button" id="btn-more-pause" class="btn btn-ghost" aria-pressed="false">Pause motion</button>
+      <button type="button" id="btn-more-hearth" class="btn btn-ghost" aria-pressed="false">Cozy hearth</button>
     </div>
-    <button type="button" id="btn-more-snapshot" class="btn btn-ghost btn-full">Clean snapshot mode (hide UI)</button>
+    <div class="btn-row">
+      <button type="button" id="btn-more-pause" class="btn btn-ghost" aria-pressed="false">Pause motion</button>
+      <button type="button" id="btn-more-snapshot" class="btn btn-ghost">Clean snapshot</button>
+    </div>
 
     <label class="field">
       <span>Snowfall density (<span id="snow-density-label">100%</span>)</span>
