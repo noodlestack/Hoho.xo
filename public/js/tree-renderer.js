@@ -55,19 +55,19 @@
       return grid[row * size + col] === 1;
     };
 
-    const target = lowPower ? 2900 : 4600;
+    const target = lowPower ? 4800 : 8200;
     const golden = 2.399963229728653;
     let attempts = 0;
     let lightCount = 0;
     while (pts.length < target && attempts < target * 6) {
       attempts += 1;
       const u = Math.max(0.002, Math.min(0.998, (pts.length + 0.5 + (rand() - 0.5) * 0.55) / target));
-      const hFrac = Math.pow(u, 0.78);
+      const hFrac = Math.pow(u, 0.76);
       const y = 0.55 + hFrac * (TREE_HEIGHT - 0.72);
-      const tierPhase = (hFrac * 5.5) % 1;
-      const tierFactor = 0.64 + 0.36 * (1 - tierPhase);
+      const tierPhase = (hFrac * 6.0) % 1;
+      const tierFactor = 0.68 + 0.32 * (1 - tierPhase);
       const maxR = TREE_BASE_RADIUS * (1 - hFrac * 0.94) * tierFactor;
-      const radialBias = Math.pow(0.18 + 0.82 * rand(), 0.42);
+      const radialBias = Math.pow(0.12 + 0.88 * rand(), 0.36);
       const r = maxR * radialBias;
       const theta = pts.length * golden + (rand() - 0.5) * 0.35;
       const x = r * Math.cos(theta);
@@ -103,9 +103,9 @@
       });
     }
 
-    for (let i = 0; i < 150; i += 1) {
+    for (let i = 0; i < 280; i += 1) {
       const th = rand() * Math.PI * 2;
-      const rr = 0.24 + rand() * 0.32;
+      const rr = 0.22 + rand() * 0.36;
       pts.push({
         x: Math.cos(th) * rr, y: rand() * 0.85, z: Math.sin(th) * rr, hFrac: 0.02,
         qrX: (rand() * 2 - 1) * 0.2, qrZ: (rand() * 2 - 1) * 0.2, qrR: 0.15,
@@ -330,7 +330,7 @@
 
       this.webgl = null;
       try {
-        this.webgl = new WebGL2InstancedLayer(5200);
+        this.webgl = new WebGL2InstancedLayer(9600);
         this.backend = "webgl2";
       } catch (_) {
         this.backend = "canvas2d";
@@ -531,11 +531,14 @@
       this.setZoom(1.0);
     }
 
-    // 8 Distinct Holiday Environments with Physically Planted Tree Base & MIT SVG Props
-    _drawWorld(ctx, w, h, t, theme) {
+    // 8 Distinct Holiday Environments locked to the exact 3D projected tree base (zoom & tilt safe)
+    _drawWorld(ctx, w, h, t, theme, cam) {
       const dimMul = this.shaderMode === "dim" ? 0.42 : 1.0;
       const isPhosphor = this.shaderMode === "phosphor";
       const sc = this.scenery || "aurora";
+      const baseX = cam.cx;
+      const baseY = cam.baseY;
+      const gs = cam.groundScale;
 
       // 1. Environment Sky Gradient
       const bg = ctx.createLinearGradient(0, 0, 0, h);
@@ -685,26 +688,26 @@
       ctx.fillRect(0, 0, w, h);
       ctx.restore();
 
-      // 4. Midground Environment Architecture + Physically Planted Terrain & MIT SVG Props
+      // 4. Midground Environment Architecture + Physically Planted Terrain & MIT SVG Props (anchored to baseY & gs)
       if (this.morph < 0.85) {
         ctx.save();
-        ctx.globalAlpha = (1 - this.morph) * (this.shaderMode === "dim" ? 0.6 : 0.95);
-        const groundY = h * 0.82;
+        ctx.globalAlpha = (1 - this.morph) * (this.shaderMode === "dim" ? 0.65 : 0.96);
+        const groundY = baseY - 12 * gs;
 
         if (sc === "city") {
           const bldgs = [
-            [0.02, 0.08, 0.22], [0.11, 0.07, 0.30], [0.19, 0.09, 0.18],
-            [0.72, 0.09, 0.25], [0.82, 0.07, 0.32], [0.90, 0.09, 0.20],
+            [-0.46, 0.08, 0.22], [-0.37, 0.07, 0.30], [-0.29, 0.09, 0.18],
+            [0.21, 0.09, 0.25], [0.31, 0.07, 0.32], [0.39, 0.09, 0.20],
           ];
           bldgs.forEach(([bx, bw, bh], bi) => {
-            const x = bx * w, width = bw * w, height = bh * h, top = groundY - height + 40;
+            const x = baseX + bx * w * gs, width = bw * w * gs, height = bh * h * gs, top = groundY - height + 34 * gs;
             ctx.fillStyle = isPhosphor ? "#05190c" : "#0b1120";
-            ctx.fillRect(x, top, width, height + 80);
+            ctx.fillRect(x, top, width, height + h);
             ctx.fillStyle = isPhosphor ? "rgba(134,239,172,0.5)" : "rgba(246, 200, 103, 0.55)";
             for (let r = 0; r < 6; r += 1) {
               for (let c = 0; c < 3; c += 1) {
                 if ((r + c + bi) % 2 === 0) {
-                  ctx.fillRect(x + 8 + c * (width * 0.28), top + 12 + r * 18, 6, 8);
+                  ctx.fillRect(x + 8 * gs + c * (width * 0.28), top + 12 * gs + r * 18 * gs, 6 * gs, 8 * gs);
                 }
               }
             }
@@ -715,12 +718,12 @@
           ctx.fillStyle = isPhosphor ? "#06190d" : sc === "cabin" ? "#120f17" : "#08121d";
           ctx.beginPath();
           ctx.moveTo(0, h);
-          ctx.lineTo(0, groundY + 4);
+          ctx.lineTo(0, groundY + 4 * gs);
           const steps = 32;
           for (let i = 0; i <= steps; i += 1) {
             const px = (i / steps) * w;
-            const spire = sc === "forest" && (i < 9 || i > 23) ? -Math.abs(Math.sin(i * 2.1)) * 46 : 0;
-            const wave = Math.sin(i * 0.9) * 12 + Math.cos(i * 2.3) * 7 + spire;
+            const spire = sc === "forest" && (i < 9 || i > 23) ? -Math.abs(Math.sin(i * 2.1)) * 44 * gs : 0;
+            const wave = (Math.sin(i * 0.9) * 12 + Math.cos(i * 2.3) * 7) * gs + spire;
             ctx.lineTo(px, groundY + wave);
           }
           ctx.lineTo(w, h);
@@ -729,71 +732,74 @@
         }
 
         if (sc === "lake") {
-          const iceGrad = ctx.createLinearGradient(0, h * 0.79, 0, h);
-          iceGrad.addColorStop(0, "rgba(18, 42, 68, 0.85)");
+          const lakeTop = baseY - 18 * gs;
+          const iceGrad = ctx.createLinearGradient(0, lakeTop, 0, Math.max(h, lakeTop + 180 * gs));
+          iceGrad.addColorStop(0, "rgba(18, 42, 68, 0.86)");
           iceGrad.addColorStop(0.5, "rgba(10, 24, 42, 0.94)");
           iceGrad.addColorStop(1, "rgba(5, 11, 20, 0.99)");
           ctx.fillStyle = iceGrad;
-          ctx.fillRect(0, h * 0.8, w, h * 0.2);
+          ctx.fillRect(0, lakeTop, w, Math.max(h - lakeTop, 220));
 
-          const refl = ctx.createRadialGradient(w * 0.5, h * 0.88, 6, w * 0.5, h * 0.88, w * 0.18);
+          const refl = ctx.createRadialGradient(baseX, baseY + 40 * gs, 6 * gs, baseX, baseY + 40 * gs, 180 * gs);
           refl.addColorStop(0, "rgba(126, 240, 180, 0.24)");
           refl.addColorStop(0.5, "rgba(232, 190, 90, 0.14)");
           refl.addColorStop(1, "rgba(0,0,0,0)");
           ctx.fillStyle = refl;
-          ctx.fillRect(w * 0.25, h * 0.8, w * 0.5, h * 0.2);
+          ctx.fillRect(0, lakeTop, w, Math.max(h - lakeTop, 220));
         }
 
-        const hillGrad = ctx.createLinearGradient(0, h * 0.81, 0, h);
+        const hillTopY = baseY - 38 * gs;
+        const hillEdgeY = baseY + 54 * gs;
+        const hillGrad = ctx.createLinearGradient(0, hillTopY, 0, Math.max(h, baseY + 180 * gs));
         if (sc === "hearth") {
           hillGrad.addColorStop(0, "rgba(44, 24, 18, 0.92)");
           hillGrad.addColorStop(1, "rgba(16, 9, 7, 0.99)");
         } else if (sc === "dusk") {
-          hillGrad.addColorStop(0, "rgba(48, 30, 52, 0.82)");
+          hillGrad.addColorStop(0, "rgba(48, 30, 52, 0.84)");
           hillGrad.addColorStop(1, "rgba(16, 10, 20, 0.98)");
         } else if (sc === "city") {
           hillGrad.addColorStop(0, "rgba(22, 28, 42, 0.92)");
           hillGrad.addColorStop(1, "rgba(9, 12, 18, 0.99)");
         } else {
-          hillGrad.addColorStop(0, isPhosphor ? "rgba(24, 72, 44, 0.62)" : "rgba(28, 42, 64, 0.78)");
+          hillGrad.addColorStop(0, isPhosphor ? "rgba(24, 72, 44, 0.65)" : "rgba(28, 42, 64, 0.82)");
           hillGrad.addColorStop(1, isPhosphor ? "rgba(6, 20, 12, 0.98)" : "rgba(8, 11, 18, 0.99)");
         }
         ctx.fillStyle = hillGrad;
         ctx.beginPath();
-        ctx.moveTo(0, h);
-        ctx.lineTo(0, h * 0.89);
-        ctx.quadraticCurveTo(w * 0.5, h * 0.77, w, h * 0.89);
-        ctx.lineTo(w, h);
+        ctx.moveTo(0, Math.max(h, hillEdgeY + 400));
+        ctx.lineTo(0, hillEdgeY);
+        ctx.quadraticCurveTo(baseX, hillTopY, w, hillEdgeY);
+        ctx.lineTo(w, Math.max(h, hillEdgeY + 400));
         ctx.closePath();
         ctx.fill();
 
         ctx.strokeStyle = isPhosphor ? "rgba(134, 239, 172, 0.24)" : "rgba(246, 242, 233, 0.16)";
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(0, h * 0.89);
-        ctx.quadraticCurveTo(w * 0.5, h * 0.77, w, h * 0.89);
+        ctx.moveTo(0, hillEdgeY);
+        ctx.quadraticCurveTo(baseX, hillTopY, w, hillEdgeY);
         ctx.stroke();
 
-        // Physically Planted Tree Base: Contact Shadow + Snow Mound / Tree Skirt + MIT SVG Props
-        const baseX = w * 0.5;
-        const baseY = h * 0.825;
-        const shadow = ctx.createRadialGradient(baseX, baseY, 8, baseX, baseY, Math.min(w, h) * 0.16);
-        shadow.addColorStop(0, "rgba(0, 0, 0, 0.78)");
-        shadow.addColorStop(0.55, "rgba(0, 0, 0, 0.35)");
+        // Physically Planted Tree Base (locked 1:1 to baseX, baseY, gs on zoom/tilt!)
+        const shRad = Math.min(w, h) * 0.17 * gs;
+        const shadow = ctx.createRadialGradient(baseX, baseY, 6 * gs, baseX, baseY, shRad);
+        shadow.addColorStop(0, "rgba(0, 0, 0, 0.82)");
+        shadow.addColorStop(0.55, "rgba(0, 0, 0, 0.38)");
         shadow.addColorStop(1, "rgba(0, 0, 0, 0)");
         ctx.fillStyle = shadow;
         ctx.beginPath();
-        ctx.ellipse(baseX, baseY, Math.min(w, h) * 0.16, 24, 0, 0, Math.PI * 2);
+        ctx.ellipse(baseX, baseY, shRad, 22 * gs, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = sc === "hearth" ? "rgba(153, 27, 34, 0.65)" : "rgba(246, 242, 233, 0.14)";
+        ctx.fillStyle = sc === "hearth" ? "rgba(153, 27, 34, 0.68)" : "rgba(246, 242, 233, 0.16)";
         ctx.beginPath();
-        ctx.ellipse(baseX, baseY - 2, 56, 13, 0, 0, Math.PI * 2);
+        ctx.ellipse(baseX, baseY - 2 * gs, 60 * gs, 14 * gs, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        const drawProp = (sprite, px, py, sz) => {
+        const drawProp = (sprite, dx, dy, sz) => {
           if (!sprite) return;
-          ctx.drawImage(sprite, px - sz / 2, py - sz / 2, sz, sz);
+          const s = sz * gs;
+          ctx.drawImage(sprite, baseX + dx * gs - s / 2, baseY + dy * gs - s / 2, s, s);
         };
         const giftSvg = this.svgSprites.get(4);
         const snowmanSvg = this.svgSprites.get(10);
@@ -803,36 +809,92 @@
         const candleSvg = this.propSprites.get("candle");
         const cocoaSvg = this.propSprites.get("hot-chocolate");
 
-        drawProp(giftSvg, baseX - 42, baseY - 8, 30);
-        drawProp(giftSvg, baseX + 40, baseY - 5, 25);
+        drawProp(giftSvg, -46, -8, 32);
+        drawProp(giftSvg, 44, -5, 26);
 
         if (sc === "aurora" || sc === "lake") {
-          drawProp(snowmanSvg, baseX + 96, baseY + 2, 42);
+          drawProp(snowmanSvg, 102, 2, 44);
         } else if (sc === "cabin" || sc === "village") {
-          drawProp(houseSvg, w * 0.76, h * 0.81, 68);
-          drawProp(snowmanSvg, baseX + 94, baseY + 4, 38);
-          if (sc === "village") drawProp(houseSvg, w * 0.24, h * 0.81, 58);
+          drawProp(houseSvg, 250, -10, 70);
+          drawProp(snowmanSvg, 98, 4, 40);
+          if (sc === "village") drawProp(houseSvg, -245, -10, 60);
         } else if (sc === "forest") {
-          drawProp(reindeerSvg, baseX + 102, baseY + 2, 46);
+          drawProp(reindeerSvg, 108, 2, 48);
         } else if (sc === "hearth") {
-          drawProp(fireSvg, w * 0.76, h * 0.80, 74);
-          drawProp(candleSvg, baseX - 92, baseY + 2, 34);
-          drawProp(cocoaSvg, baseX + 86, baseY + 6, 30);
+          drawProp(fireSvg, 245, -14, 76);
+          drawProp(candleSvg, -96, 2, 36);
+          drawProp(cocoaSvg, 90, 6, 32);
         } else if (sc === "dusk") {
-          drawProp(candleSvg, baseX - 88, baseY + 4, 32);
-          drawProp(candleSvg, baseX + 88, baseY + 4, 32);
+          drawProp(candleSvg, -92, 4, 34);
+          drawProp(candleSvg, 92, 4, 34);
         }
 
         if (sc === "village") {
-          const gr = Math.min(w, h) * 0.44;
+          const gr = Math.min(w, h) * 0.44 * Math.min(1.3, gs);
           ctx.strokeStyle = "rgba(246, 242, 233, 0.22)";
           ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.arc(w * 0.5, h * 0.5, gr, 0, Math.PI * 2);
+          ctx.arc(baseX, cam.cy, gr, 0, Math.PI * 2);
           ctx.stroke();
         }
         ctx.restore();
       }
+    }
+
+    // Solid Volumetric Shaded Evergreen Core (eliminates hollow/transparent tree look)
+    _drawSolidConiferCore(ctx, theme, cam, explodeFactor) {
+      const vis = (1 - this.morph) * (1 - this.nebula) * (1 - explodeFactor);
+      if (vis < 0.05 || this.growProgress < 0.08) return;
+      const isPhosphor = this.shaderMode === "phosphor";
+      const isDim = this.shaderMode === "dim";
+
+      ctx.save();
+      ctx.globalAlpha = vis * (isDim ? 0.62 : 0.92);
+
+      // Solid dark-wood trunk core
+      const trunkTopY = cam.cy - ((0.95 - TREE_HEIGHT * 0.48) * cam.cosX) * cam.scale * (18 / (18 - (0.95 - TREE_HEIGHT * 0.48) * cam.sinX));
+      const trunkW = 24 * cam.groundScale;
+      ctx.fillStyle = isPhosphor ? "#072612" : "#3a2417";
+      ctx.beginPath();
+      ctx.roundRect(cam.cx - trunkW / 2, trunkTopY, trunkW, Math.max(8, cam.baseY - trunkTopY + 4), 4);
+      ctx.fill();
+
+      // 6 Sculptural Tiered Pine Cones forming a rich opaque interior volume
+      const tiers = 6;
+      const baseCol = isPhosphor ? "#052612" : (theme.foliage[0] || "#143b2a");
+      const midCol = isPhosphor ? "#0b4622" : (theme.foliage[1] || "#1e563f");
+      for (let tier = 0; tier < tiers; tier += 1) {
+        const fBot = tier / tiers;
+        const fTop = Math.min(1, (tier + 1.32) / tiers);
+        if (1 - fTop > this.growProgress) continue;
+
+        const yBot = 0.62 + fBot * (TREE_HEIGHT - 0.85);
+        const yTop = 0.62 + fTop * (TREE_HEIGHT - 0.85);
+        const ryBot = (yBot - TREE_HEIGHT * 0.48) * cam.cosX;
+        const rzBot = (yBot - TREE_HEIGHT * 0.48) * cam.sinX;
+        const ryTop = (yTop - TREE_HEIGHT * 0.48) * cam.cosX;
+        const rzTop = (yTop - TREE_HEIGHT * 0.48) * cam.sinX;
+        const pBot = 18 / (18 - rzBot);
+        const pTop = 18 / (18 - rzTop);
+
+        const syBot = cam.cy - ryBot * cam.scale * pBot;
+        const syTop = cam.cy - ryTop * cam.scale * pTop;
+        const halfW = TREE_BASE_RADIUS * (1 - fBot * 0.84) * 0.88 * cam.scale * pBot;
+
+        const tg = ctx.createLinearGradient(cam.cx - halfW, syTop, cam.cx + halfW, syBot);
+        tg.addColorStop(0, baseCol);
+        tg.addColorStop(0.5, midCol);
+        tg.addColorStop(1, "#06110d");
+        ctx.fillStyle = tg;
+
+        ctx.beginPath();
+        ctx.moveTo(cam.cx, syTop);
+        ctx.lineTo(cam.cx + halfW, syBot);
+        ctx.quadraticCurveTo(cam.cx, syBot + 14 * cam.groundScale, cam.cx - halfW, syBot);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     _draw(t, dt) {
@@ -874,11 +936,29 @@
         this.rotY += dt * (this.shaderMode === "nebula" ? 0.52 : 0.26);
       }
 
+      const cx = w * 0.5;
+      const cy = h * 0.52;
+      const scale = Math.min(w, h) * 0.066 * this.zoom;
+      const pitch = this.viewMode === "top" ? 1.38 : this.tiltX;
+      const cosY = Math.cos(this.rotY), sinY = Math.sin(this.rotY);
+      const cosX = Math.cos(pitch), sinX = Math.sin(pitch);
+
+      // Project exact 3D trunk base (0, 0.05, 0) so environment & props stay 100% locked to the tree on zoom/tilt
+      const baseRy0 = 0.05 - TREE_HEIGHT * 0.48;
+      const baseRy = baseRy0 * cosX;
+      const baseRz = baseRy0 * sinX;
+      const basePersp = 18 / (18 - baseRz);
+      const cam = {
+        cx, cy, scale, pitch, cosX, sinX,
+        baseY: cy - baseRy * scale * basePersp,
+        groundScale: this.zoom * basePersp,
+      };
+
       ctx.save();
       ctx.scale(dpr, dpr);
-      this._drawWorld(ctx, w, h, t, theme);
+      this._drawWorld(ctx, w, h, t, theme, cam);
 
-      // Snowfall
+      // Snowfall (behind the lush solid conifer core)
       if (this.showSnow && this.morph < 0.9) {
         ctx.fillStyle = this.shaderMode === "phosphor" ? "#86efac" : theme.snowColor || "#f2ede4";
         for (let i = 0; i < this.snow.length; i += 1) {
@@ -895,12 +975,8 @@
         ctx.globalAlpha = 1;
       }
 
-      const cx = w * 0.5;
-      const cy = h * 0.52;
-      const scale = Math.min(w, h) * 0.066 * this.zoom;
-      const pitch = this.viewMode === "top" ? 1.38 : this.tiltX;
-      const cosY = Math.cos(this.rotY), sinY = Math.sin(this.rotY);
-      const cosX = Math.cos(pitch), sinX = Math.sin(pitch);
+      // Draw volumetric solid conifer body behind ASCII foliage so tree never looks hollow or see-through
+      this._drawSolidConiferCore(ctx, theme, cam, explodeFactor);
 
       const qrPlateSize = Math.min(w, h) * 0.56 * Math.min(1.15, this.zoom);
       const qrHalf = qrPlateSize * 0.42;
@@ -960,8 +1036,8 @@
         const cursorBoost = distCursor < 110 ? (1 - distCursor / 110) * 0.42 : 0;
 
         let rgb = foliageRgb[p.shade];
-        let alpha = Math.max(0.2, Math.min(1, 0.46 + (rz2 + 4) * 0.085));
-        let size = Math.max(8, 12.2 * persp * (0.85 + 0.15 * this.zoom));
+        let alpha = Math.max(0.72, Math.min(1, 0.82 + (rz2 + 4) * 0.055));
+        let size = Math.max(10, 14.5 * persp * (0.88 + 0.16 * this.zoom));
 
         if (isDim && p.kind === "foliage") alpha *= 0.34;
         if (p.kind === "trunk") {
