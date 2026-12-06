@@ -20,7 +20,7 @@ _Crafted by [noodlestack](https://github.com/noodlestack) · Powered by **Python
 
 <br />
 
-![Hoho.xo Preview](assets/social/og-preview.png)
+![Hoho.xo Live Hero](docs/assets/banner.png)
 
 </div>
 
@@ -61,15 +61,23 @@ _Crafted by [noodlestack](https://github.com/noodlestack) · Powered by **Python
 
 ## Visual Showcase
 
-![Hoho.xo Live Demo](docs/assets/demo.gif)
+![Hoho.xo Live Tour](docs/assets/demo.gif)
 
-| Creator Studio (`1440×900`) | Scannable QR Morph (`1440×900`) |
+| Cozy Hearth & Living Embers (`1440×900`) | Top-Down Pixel Wreath (`1440×900`) |
 | :---: | :---: |
-| ![Creator Studio](docs/assets/studio.png) | ![Scannable QR](docs/assets/qr.png) |
+| ![Cozy Hearth](docs/assets/hearth.png) | ![Top-Down Pixel Wreath](docs/assets/top-view.png) |
 
-| Holiday Stationery Letter (`1440×900`) | Mobile Visitor Letterbox (`390×844`) |
+| Theme-Matched Scannable QR (`1440×900`) | Sealed Two-Flap SVG Envelope (`1440×900`) |
 | :---: | :---: |
-| ![Stationery Letter](docs/assets/mail.png) | <img src="docs/assets/visitor-composer.png" width="260" alt="Mobile Visitor Letterbox" /> |
+| ![Scannable QR](docs/assets/qr.png) | ![Sealed SVG Envelope](docs/assets/mail.png) |
+
+<div align="center">
+
+**Mobile Parity (`375×812` · `0px` Overflow · `>= 44×44px` Touch Targets)**
+
+<img src="docs/assets/mobile.png" width="280" alt="Hoho.xo Mobile View" />
+
+</div>
 
 ---
 

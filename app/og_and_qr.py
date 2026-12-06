@@ -59,28 +59,102 @@ def generate_qr_matrix(
     }
 
 
+def _draw_pixel_tree_og(
+    img: Image.Image,
+    cx: int,
+    top_y: int,
+    scale: int,
+    theme: dict[str, Any],
+) -> None:
+    """Draw a crisp 16-bit pixel-art evergreen tree with snow caps, lights, and gifts onto an OG image."""
+    w, h = 44, 54
+    sprite = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    px = sprite.load()
+    foliage = theme.get("foliage") or ["#163F34", "#245F4C", "#36886B", "#7BE7B8"]
+    dark, mid, bright, hi = foliage[0], foliage[1], foliage[2], foliage[3]
+    star_col = theme.get("star") or "#FFE082"
+    garland_col = theme.get("garland") or "#E8BE5A"
+    outline = "#091410"
+
+    def hex_rgba(c: str) -> tuple[int, int, int, int]:
+        c = c.lstrip("#")
+        return (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16), 255)
+
+    def put(x: int, y: int, c: str) -> None:
+        if 0 <= x < w and 0 <= y < h:
+            px[x, y] = hex_rgba(c)
+
+    scx = w // 2
+    # Trunk
+    for y in range(44, 51):
+        for dx in range(-2, 3):
+            put(scx + dx, y, "#6B4226" if dx <= 0 else "#3E2414")
+    # 4 scalloped pine tiers
+    tiers = [(34, 45, 16), (25, 36, 13), (17, 27, 10), (9, 19, 6)]
+    for y0, y1, hw in tiers:
+        for y in range(y0, y1 + 1):
+            frac = (y - y0) / max(1, y1 - y0)
+            rw = max(1, int((0.15 + 0.85 * frac) * hw))
+            for dx in range(-rw, rw + 1):
+                if abs(dx) == rw:
+                    put(scx + dx, y, outline)
+                elif y == y1 and (dx % 3 == 0):
+                    put(scx + dx, y, "#E6F2FA")
+                elif dx < -rw // 3:
+                    put(scx + dx, y, hi if (dx + y) % 2 == 0 else bright)
+                elif dx < rw // 3:
+                    put(scx + dx, y, bright if (dx + y) % 2 == 0 else mid)
+                else:
+                    put(scx + dx, y, mid if (dx + y) % 2 == 0 else dark)
+    # Golden garland dots & twinkling lights
+    for gy, span in [(17, 4), (25, 7), (34, 10), (42, 13)]:
+        for dx in range(-span, span + 1, 3):
+            put(scx + dx, gy, garland_col if dx % 2 == 0 else "#FFF4C2")
+    # Star topper
+    for dx in range(-2, 3):
+        put(scx + dx, 6, star_col)
+    for dy in range(-2, 3):
+        put(scx, 6 + dy, star_col)
+    put(scx, 6, "#FFFDF0")
+    # Two pixel gifts at base
+    for gx, col, rib in [(scx - 9, "#C53B41", "#F5C451"), (scx + 4, "#2A6D50", "#FAF5EB")]:
+        for y in range(46, 51):
+            for x in range(gx, gx + 5):
+                put(x, y, rib if (x == gx + 2 or y == 48) else col)
+
+    resized = sprite.resize((w * scale, h * scale), Image.Resampling.NEAREST)
+    img.paste(resized, (cx - (w * scale) // 2, top_y), resized)
+
+
 def render_og_image_png(
     handle: str | None = None,
     prompt: str | None = None,
     theme_id: str = "fairy",
     ornament_count: int = 0,
 ) -> bytes:
-    """Renders a crisp 1200x630 dark editorial OpenGraph PNG card using Pillow."""
+    """Renders a crisp 1200x630 pixel-art OpenGraph PNG card with zero text/QR overlap."""
     theme = TREE_THEMES.get(theme_id, TREE_THEMES["fairy"])
     w, h = 1200, 630
-    img = Image.new("RGB", (w, h), "#06080D")
+    img = Image.new("RGB", (w, h), "#070910")
     draw = ImageDraw.Draw(img)
 
-    # Subtle outer frame & right ASCII card panel
-    draw.rounded_rectangle([32, 32, w - 32, h - 32], radius=28, outline="#262B38", width=2)
+    # Subtle twinkling pixel stars in background
+    for sx, sy, sr in [
+        (110, 68, 2), (260, 118, 1), (420, 74, 2), (610, 96, 1), (700, 64, 2),
+        (140, 420, 1), (540, 490, 2), (680, 390, 1), (820, 82, 2), (1090, 92, 2),
+    ]:
+        draw.rectangle([sx, sy, sx + sr, sy + sr], fill="#DCE6F5")
+
+    # Outer frame & right-hand showcase card
+    draw.rounded_rectangle([28, 28, w - 28, h - 28], radius=28, outline="#262E40", width=2)
     draw.rounded_rectangle(
-        [780, 64, w - 64, h - 64], radius=24, fill="#0D111A", outline="#283042", width=2
+        [756, 56, w - 56, h - 56], radius=24, fill="#0D121D", outline="#283347", width=2
     )
 
     try:
-        font_lg = ImageFont.truetype("public/fonts/fredoka-var.woff2", 60)
+        font_lg = ImageFont.truetype("public/fonts/fredoka-var.woff2", 62)
         font_md = ImageFont.truetype("public/fonts/nunito-var.woff2", 28)
-        font_sm = ImageFont.truetype("public/fonts/jetbrains-mono-600.woff2", 21)
+        font_sm = ImageFont.truetype("public/fonts/jetbrains-mono-600.woff2", 19)
     except Exception:
         font_lg = ImageFont.load_default()
         font_md = ImageFont.load_default()
@@ -91,21 +165,21 @@ def render_og_image_png(
     qr_mod = theme.get("qrModule", "#0E3C2D")
     qr_find = theme.get("qrFinderDark", "#1E6049")
 
-    badge_text = f"HOHO.XO  ·  HAPPY HOLIDAYS  ·  {theme['label'].upper()} TREE"
-    draw.text((76, 86), badge_text, fill=accent, font=font_sm)
+    badge_text = f"HOHO.XO  ·  {theme['label'].upper()} PIXEL TREE"
+    draw.text((72, 82), badge_text, fill=accent, font=font_sm)
 
     heading = f"@{handle}" if handle else "Happy Holidays!"
-    draw.text((76, 165), heading, fill="#F6F2E9", font=font_lg)
+    draw.text((72, 152), heading, fill="#FAF5EB", font=font_lg)
 
     sub = (
         prompt
         or "Share one QR or bio link. Friends hang ornaments and you unfold secret letters on Christmas."
-    )[:110]
+    )[:104]
     lines: list[str] = []
     cur = ""
     for word in sub.split():
         nxt = f"{cur} {word}".strip()
-        if len(nxt) <= 38:
+        if len(nxt) <= 34:
             cur = nxt
         else:
             lines.append(cur)
@@ -114,45 +188,35 @@ def render_og_image_png(
         lines.append(cur)
 
     for idx, line in enumerate(lines[:3]):
-        draw.text((76, 266 + idx * 42), line, fill="#B2B7C4", font=font_md)
+        draw.text((72, 250 + idx * 42), line, fill="#B8C0D0", font=font_md)
 
     count_label = (
         f"{ornament_count} {'ornament' if ornament_count == 1 else 'ornaments'} hung on this tree"
         if handle
-        else "8 winter worlds · Anonymous holiday letters · Zero sign-in"
+        else "8 winter worlds · Pixel cat Mochi · Secret letters"
     )
-    draw.text((76, 458), count_label, fill=foliage, font=font_sm)
+    draw.text((72, 444), count_label, fill=foliage, font=font_sm)
     draw.text(
-        (76, 514),
-        "Scan QR or tap link to hang a holiday ornament · hoho-xo.vercel.app",
-        fill="#8E96A8",
+        (72, 498),
+        "Scan QR or visit hoho-xo.vercel.app",
+        fill="#8E98AC",
         font=font_sm,
     )
 
-    ascii_rows = [
-        "     *     ",
-        "    /+\\    ",
-        "   * . +   ",
-        "  /+ @ .\\  ",
-        " / o + * \\ ",
-        "+ * @ . + *",
-        "    |||    ",
-    ]
-    for idx, row in enumerate(ascii_rows):
-        color = theme["star"] if idx == 0 else theme["trunk"] if idx == 6 else foliage
-        draw.text((876, 86 + idx * 32), row, fill=color, font=font_sm)
+    # Crisp 16-bit pixel-art holiday tree in top of right panel
+    _draw_pixel_tree_og(img, 950, 74, 4, theme)
 
-    # Embedded scannable mini QR plate inside right panel for direct social sharing
+    # Embedded theme-matched scannable QR plate cleanly below the pixel tree
     target_url = f"https://hoho-xo.vercel.app/t/{handle}" if handle else "https://hoho-xo.vercel.app"
     qr_data = generate_qr_matrix(target_url, high_contrast=False)
     n = int(qr_data["size"])
     grid = qr_data["grid"]
-    qr_box = 200
-    qr_x0 = 860
-    qr_y0 = 336
+    qr_box = 204
+    qr_x0 = 950 - qr_box // 2
+    qr_y0 = 326
     draw.rounded_rectangle(
         [qr_x0 - 14, qr_y0 - 14, qr_x0 + qr_box + 14, qr_y0 + qr_box + 14],
-        radius=16,
+        radius=18,
         fill="#FAF5EB",
         outline=accent,
         width=3,
