@@ -448,23 +448,7 @@ def get_kofi_url() -> str:
 
 
 def get_support_links() -> list[dict[str, str]]:
-    specs = [
-        ("NEXT_PUBLIC_KOFI_URL", "Ko-fi", "Buy a warm cocoa"),
-        ("NEXT_PUBLIC_BUYMEACOFFEE_URL", "Buy Me a Coffee", "Optional tip"),
-        ("NEXT_PUBLIC_PAYPAL_URL", "PayPal", "Direct tip"),
-        ("NEXT_PUBLIC_PATREON_URL", "Patreon", "Monthly support"),
-        ("NEXT_PUBLIC_GITHUB_SPONSORS_URL", "GitHub Sponsors", "Sponsor open source"),
-        (
-            "NEXT_PUBLIC_CUSTOM_SUPPORT_URL",
-            os.environ.get("NEXT_PUBLIC_CUSTOM_SUPPORT_LABEL", "Support Tip").strip()
-            or "Support Tip",
-            os.environ.get("NEXT_PUBLIC_CUSTOM_SUPPORT_DESC", "Optional tip").strip()
-            or "Optional tip",
-        ),
-    ]
-    out: list[dict[str, str]] = []
-    for env_key, label, desc in specs:
-        url = os.environ.get(env_key, "").strip()
-        if url.startswith("https://"):
-            out.append({"label": label, "description": desc, "url": url})
-    return out
+    kofi = get_kofi_url()
+    if kofi:
+        return [{"label": "Ko-fi", "description": "Buy Mochi a warm milk", "url": kofi}]
+    return []

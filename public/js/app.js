@@ -89,8 +89,10 @@
   }
 
   function currentShareUrl() {
-    const h = state.handle || "your_handle";
-    return `${window.location.origin}/t/${h}`;
+    if (state.handle) {
+      return `${window.location.origin}/t/${state.handle}`;
+    }
+    return `${window.location.origin}/`;
   }
 
   // Initialize 3D WebGL2 Multi-Mode Tree Renderer
@@ -112,6 +114,9 @@
     },
     onStarClick() {
       showToast("✦ Happy Holidays from Hoho.xo!");
+    },
+    onCatClick() {
+      openModal("support-modal");
     },
     onOrnamentClick(orn) {
       if (orn.id && String(orn.id).startsWith("demo-")) {
@@ -775,11 +780,45 @@
     });
   }
 
-  // Lazy-rendered Support Modal with warm Ko-fi card (loads only on open; zero third-party SDKs)
-  let supportRendered = false;
+  // Mochi's Milk Shop & Ko-fi Support Modal (loads live supporters from /api/milk-supporters; zero GitHub Sponsors)
+  async function loadMilkSupporters() {
+    try {
+      const r = await fetch("/api/milk-supporters");
+      if (!r.ok) return;
+      const d = await r.json();
+      if (!d.ok) return;
+      const count = Number(d.milkCount || 0);
+      if (renderer.setMilkCount) renderer.setMilkCount(count);
+      const statusTxt = $("milk-status-text");
+      const dot = $("milk-dot");
+      if (dot) dot.classList.toggle("is-full", count > 0);
+      if (statusTxt) {
+        statusTxt.textContent = count > 0
+          ? `Mochi's milk bowl is full! ${count} cup${count === 1 ? "" : "s"} shared by supporters`
+          : "Mochi's milk bowl is empty — waiting for the first sponsor!";
+      }
+      const list = $("milk-supporters-list");
+      if (list) {
+        const items = d.supporters || [];
+        if (!items.length) {
+          list.innerHTML = `<p class="lead">No milk sponsors yet — be the first to fill Mochi's bowl on Ko-fi!</p>`;
+        } else {
+          list.innerHTML = "";
+          items.forEach((s) => {
+            const row = document.createElement("div");
+            row.className = "mail-row";
+            row.innerHTML = `<span aria-hidden="true">🥛</span><div><p class="mail-preview"><strong></strong></p><p class="mail-sub"></p></div>`;
+            row.querySelector("strong").textContent = `${s.name} · ${s.cups} cup${s.cups === 1 ? "" : "s"}`;
+            row.querySelector(".mail-sub").textContent = s.message || "Bought Mochi a warm milk on Ko-fi";
+            list.appendChild(row);
+          });
+        }
+      }
+    } catch (_) {}
+  }
+  loadMilkSupporters();
+
   function renderSupportModal() {
-    if (supportRendered) return;
-    supportRendered = true;
     const kofiCard = $("kofi-featured-card");
     const kofiLink = $("kofi-cta-link");
     const kofiUrl = BOOT.kofiUrl || "";
@@ -787,19 +826,7 @@
       kofiLink.href = kofiUrl;
       kofiCard.hidden = false;
     }
-    const supList = $("support-links-list");
-    if (supList) {
-      const others = (BOOT.supportLinks || []).filter((l) => l.url !== kofiUrl);
-      if (others.length) {
-        supList.innerHTML = others
-          .map((l) => `<a href="${l.url}" target="_blank" rel="noopener noreferrer" class="mail-row"><span>♥</span><div><p class="mail-preview"><strong>${l.label}</strong></p><p class="mail-sub">${l.description} · Opens externally</p></div></a>`)
-          .join("");
-      } else if (!kofiUrl) {
-        supList.innerHTML = `<p class="lead">Sharing your Hoho.xo tree with friends is the best support.</p>`;
-      } else {
-        supList.innerHTML = "";
-      }
-    }
+    loadMilkSupporters();
   }
   if ($("btn-support-open")) $("btn-support-open").addEventListener("click", () => openModal("support-modal"));
   if ($("btn-landing-support")) $("btn-landing-support").addEventListener("click", () => openModal("support-modal"));
@@ -884,7 +911,7 @@
           }
           paper.hidden = false;
           actions.hidden = isDemo;
-        }, 460);
+        }, 760);
       };
       env3d.onclick = unfold;
       env3d.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); unfold(); } };
@@ -1406,6 +1433,8 @@
 
     setScenery(state.config.scenery || "aurora", false);
     if (state.config.spotifyUrl) importSpotifyUrl(state.config.spotifyUrl, false);
+    // Invalidate any pre-login landing QR so QR ALWAYS points to this owner's /t/{handle} inbox!
+    state.qrMatrix = null;
     updateStudioUI();
     refreshQrMatrix();
     syncRenderer();

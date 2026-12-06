@@ -491,16 +491,71 @@
       </div>
     </div>
 
-    <!-- Step 1: Tactile 3D Wax-Sealed Envelope -->
+    <!-- Step 1: Handcrafted Layered SVG Wax-Sealed Envelope (zero CSS 3D clipping bugs) -->
     <div id="envelope-stage" class="envelope-stage">
-      <div id="envelope-3d" class="envelope-3d" role="button" tabindex="0" aria-label="Break wax seal to unfold letter">
-        <div class="env-back"></div>
-        <div class="env-letter-peek"></div>
-        <div class="env-pocket"></div>
-        <div class="env-flap"></div>
-        <div class="wax-seal" id="wax-seal">✦</div>
+      <div id="envelope-3d" class="envelope-svg-wrap" role="button" tabindex="0" aria-label="Break wax seal to unfold letter">
+        <svg class="envelope-svg" viewBox="0 0 360 270" width="320" height="240" aria-hidden="true">
+          <defs>
+            <linearGradient id="envBackGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#274031" />
+              <stop offset="100%" stop-color="#17281e" />
+            </linearGradient>
+            <linearGradient id="envFrontGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#21382a" />
+              <stop offset="100%" stop-color="#15241b" />
+            </linearGradient>
+            <linearGradient id="envFlapGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2e4c3a" />
+              <stop offset="100%" stop-color="#1e3326" />
+            </linearGradient>
+            <radialGradient id="waxGrad" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#e8585e" />
+              <stop offset="100%" stop-color="#961c23" />
+            </radialGradient>
+            <clipPath id="envInnerClip">
+              <rect x="30" y="10" width="300" height="242" rx="14" />
+            </clipPath>
+          </defs>
+          <!-- Soft ground shadow -->
+          <ellipse cx="180" cy="256" rx="134" ry="8" fill="rgba(0,0,0,0.45)" />
+          <!-- Envelope back body -->
+          <rect x="30" y="96" width="300" height="156" rx="14" fill="url(#envBackGrad)" stroke="#e8be5a" stroke-opacity="0.38" stroke-width="1.5" />
+          <!-- Festive inner liner visible once flap opens -->
+          <path d="M40 104 H320 L180 184 Z" fill="#203028" stroke="#e8be5a" stroke-opacity="0.22" stroke-width="1" />
+          <!-- Animated Top Flap (folds smoothly open via 2D scaleY around crease y=96 — zero clipping!) -->
+          <g class="svg-env-flap">
+            <path d="M32 98 Q32 96 36 96 H324 Q328 96 328 98 L180 186 Z" fill="url(#envFlapGrad)" stroke="#e8be5a" stroke-opacity="0.45" stroke-width="1.5" stroke-linejoin="round" />
+          </g>
+          <!-- Sliding Cream Stationery Letter Card tucked inside envelope -->
+          <g clip-path="url(#envInnerClip)">
+            <g class="svg-env-letter">
+              <rect x="48" y="108" width="264" height="136" rx="10" fill="#faf5eb" stroke="#e2d5be" stroke-width="1.5" />
+              <rect x="48" y="108" width="264" height="6" rx="3" fill="#c53b41" />
+              <circle cx="180" cy="124" r="4" fill="#18202c" stroke="#d4a644" stroke-width="2" />
+              <line x1="76" y1="146" x2="220" y2="146" stroke="#b8ab96" stroke-width="2" stroke-linecap="round" />
+              <line x1="76" y1="162" x2="274" y2="162" stroke="#d4c7b0" stroke-width="2" stroke-linecap="round" />
+              <line x1="76" y1="176" x2="254" y2="176" stroke="#d4c7b0" stroke-width="2" stroke-linecap="round" />
+            </g>
+          </g>
+          <!-- Front Beveled Pocket (sits cleanly IN FRONT of sliding letter so letter emerges from inside) -->
+          <path d="M30 104 L144 176 Q180 198 216 176 L330 104 V238 Q330 252 316 252 H44 Q30 252 30 238 Z" fill="url(#envFrontGrad)" stroke="#e8be5a" stroke-opacity="0.32" stroke-width="1.5" stroke-linejoin="round" />
+          <path d="M36 248 L156 172 M324 248 L204 172" stroke="#e8be5a" stroke-opacity="0.16" stroke-width="1.2" />
+          <!-- Stamped Crimson & Gold Wax Seal -->
+          <g class="svg-env-seal">
+            <circle cx="180" cy="174" r="24" fill="url(#waxGrad)" stroke="#f5c451" stroke-width="2.2" />
+            <circle cx="180" cy="174" r="18" fill="none" stroke="#fde68a" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="2 2" />
+            <text id="wax-seal" x="180" y="176" text-anchor="middle" dominant-baseline="central" fill="#fde68a" font-size="18" font-weight="700">✦</text>
+          </g>
+          <!-- Golden Sparkle Burst on Seal Break -->
+          <g class="svg-env-sparkles" fill="#fde68a">
+            <circle cx="144" cy="152" r="3" />
+            <circle cx="218" cy="150" r="2.5" />
+            <circle cx="154" cy="202" r="2.5" />
+            <circle cx="212" cy="198" r="3" />
+          </g>
+        </svg>
       </div>
-      <p class="env-hint" id="env-hint">Tap the wax seal to unfold this letter</p>
+      <p class="env-hint" id="env-hint">Tap the crimson wax seal to open this letter</p>
     </div>
 
     <!-- Step 2: Unfolded Cream Gift-Tag Stationery Card (with brass eyelet grommet) -->
@@ -691,20 +746,27 @@
   </div>
 </div>
 
-<!-- Support Modal (loaded on open; zero third-party scripts on tree page) -->
+<!-- Mochi's Milk Shop & Ko-fi Support Modal (zero GitHub Sponsors, zero third-party scripts on tree page) -->
 <div id="support-modal" class="modal-backdrop" hidden>
   <div class="modal-card modal-support" role="dialog" aria-modal="true" aria-labelledby="support-title">
     <div class="modal-head">
-      <h2 id="support-title">Support Hoho.xo</h2>
+      <h2 id="support-title">Mochi's Milk Shop</h2>
       <button type="button" class="icon-btn" data-close-modal="support-modal" aria-label="Close">✕</button>
     </div>
-    <div id="kofi-featured-card" class="kofi-card" hidden>
-      <p class="kofi-eyebrow">Keep the holiday lights glowing</p>
-      <p class="kofi-copy">Enjoying Hoho.xo? Optional support helps cover hosting and upkeep. You choose any amount and complete checkout externally on Ko-fi — Hoho.xo never handles card details.</p>
-      <a id="kofi-cta-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full">Support on Ko-fi →</a>
+    <div class="milk-status-bar" id="milk-status-bar">
+      <span class="milk-dot" id="milk-dot"></span>
+      <span id="milk-status-text">Mochi's milk bowl is empty — waiting for the first sponsor!</span>
     </div>
-    <p class="lead" id="support-lead">Hoho.xo is free, ad-free, and zero-tracking. Optional support never gates letters or reveals sender identities.</p>
-    <div id="support-links-list" class="track-list"></div>
+    <div id="kofi-featured-card" class="kofi-card" hidden>
+      <p class="kofi-eyebrow">Buy Mochi a warm milk on Ko-fi</p>
+      <p class="kofi-copy">Mochi roams around the winter tree waiting for milk! Every optional Ko-fi fills Mochi's bowl on the site, keeps Hoho.xo free &amp; ad-free, and adds your name to Mochi's milk wall below. Checkout happens securely on Ko-fi.</p>
+      <a id="kofi-cta-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full">Buy Mochi a Milk on Ko-fi →</a>
+    </div>
+    <p class="section-label">Who bought Mochi milk</p>
+    <div id="milk-supporters-list" class="track-list">
+      <p class="lead">No milk sponsors yet — be the first to fill Mochi's bowl on Ko-fi!</p>
+    </div>
+    <p class="field-hint">Hoho.xo is 100% free and ad-free. Optional Ko-fi support never gates letters or reveals sender identities.</p>
   </div>
 </div>
 

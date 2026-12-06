@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import os
 import secrets
@@ -19,6 +20,7 @@ from app.config import (
     STATIONERY_THEME_IDS,
     WAX_SEAL_IDS,
     default_tree_config,
+    get_kofi_url,
     parse_handle,
     parse_spotify_url,
     sanitize_config_patch,
@@ -43,6 +45,7 @@ from app.security import (
 from app.store import (
     append_audit_event,
     append_message,
+    append_milk_supporter,
     create_tree_if_absent,
     delete_message,
     delete_tree_and_data,
@@ -52,6 +55,7 @@ from app.store import (
     is_storage_configured_for_runtime,
     list_audit_events,
     list_messages,
+    list_milk_supporters,
     mark_all_messages_read,
     save_tree_meta,
     to_public_tree_data,
@@ -1021,3 +1025,53 @@ async def api_supporter_post(handle: str, request: Request) -> JSONResponse:
     meta["config"]["supporter"] = True
     await save_tree_meta(meta)
     return JSONResponse({"ok": True, "supporter": True}, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/api/milk-supporters")
+async def api_milk_supporters() -> JSONResponse:
+    supporters = await list_milk_supporters()
+    milk_count = sum(int(s.get("cups", 1)) for s in supporters)
+    return JSONResponse(
+        {
+            "ok": True,
+            "milkCount": milk_count,
+            "supporters": supporters[:20],
+            "kofiUrl": get_kofi_url(),
+        },
+        headers={"Cache-Control": "public, max-age=15"},
+    )
+
+
+@router.post("/api/kofi/webhook")
+async def api_kofi_webhook(request: Request) -> JSONResponse:
+    """Verified Ko-fi webhook that fills Mochi's milk bowl when a real supporter donates."""
+    expected_token = os.environ.get("KOFI_VERIFICATION_TOKEN", "").strip()
+    if not expected_token:
+        return JSONResponse({"ok": False, "error": "Webhook not configured."}, status_code=503)
+    raw_payload: dict[str, Any] = {}
+    ctype = (request.headers.get("content-type") or "").lower()
+    try:
+        if "application/x-www-form-urlencoded" in ctype or "multipart/form-data" in ctype:
+            form = await request.form()
+            raw_str = str(form.get("data") or "{}")
+            raw_payload = json.loads(raw_str)
+        else:
+            raw_payload = await request.json()
+    except Exception:
+        return JSONResponse({"ok": False, "error": "Invalid webhook payload."}, status_code=400)
+
+    token = str(raw_payload.get("verification_token") or "").strip()
+    if not token or not hmac.compare_digest(token, expected_token):
+        return JSONResponse({"ok": False, "error": "Invalid verification token."}, status_code=403)
+
+    from_name = str(raw_payload.get("from_name") or "Kind Friend").strip()[:40]
+    if not raw_payload.get("is_public", True):
+        from_name = "Anonymous Friend"
+    try:
+        amt = float(raw_payload.get("amount") or 3.0)
+    except Exception:
+        amt = 3.0
+    cups = max(1, min(20, int(round(amt / 3.0)) or 1))
+    msg = str(raw_payload.get("message") or "").strip()[:120] if raw_payload.get("is_public", True) else ""
+    entry = await append_milk_supporter(from_name, cups, msg)
+    return JSONResponse({"ok": True, "recorded": entry})

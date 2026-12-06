@@ -434,6 +434,43 @@ def test_stationery_invite_privacy_robots_and_og_qr(isolated_env):
     home_html = visitor.get("/").text
     assert "Happy Holidays!" in home_html
     assert "btn-landing-support" in home_html
+    assert "Mochi's Milk Shop" in home_html
     assert "unslop" not in home_html.lower()
     assert "kubai" not in home_html.lower()
+
+
+def test_kofi_milk_bowl_webhook_and_no_github_sponsors(isolated_env, monkeypatch):
+    from app.config import get_support_links
+
+    monkeypatch.setenv("NEXT_PUBLIC_GITHUB_SPONSORS_URL", "https://github.com/sponsors/noodlestack")
+    monkeypatch.setenv("NEXT_PUBLIC_KOFI_URL", "https://ko-fi.com/noodlestack")
+    links = get_support_links()
+    assert len(links) == 1
+    assert links[0]["label"] == "Ko-fi"
+
+    client = TestClient(app)
+    empty = client.get("/api/milk-supporters")
+    assert empty.status_code == 200
+    assert empty.json()["milkCount"] == 0
+    assert empty.json()["supporters"] == []
+
+    monkeypatch.setenv("KOFI_VERIFICATION_TOKEN", "kofi-secret-token-123")
+    bad = client.post("/api/kofi/webhook", json={"verification_token": "wrong", "from_name": "X"})
+    assert bad.status_code == 403
+
+    good = client.post(
+        "/api/kofi/webhook",
+        json={
+            "verification_token": "kofi-secret-token-123",
+            "from_name": "Mia",
+            "amount": "6.00",
+            "message": "Warm milk for Mochi!",
+            "is_public": True,
+        },
+    )
+    assert good.status_code == 200
+    filled = client.get("/api/milk-supporters").json()
+    assert filled["milkCount"] == 2
+    assert filled["supporters"][0]["name"] == "Mia"
+    assert filled["supporters"][0]["message"] == "Warm milk for Mochi!"
 

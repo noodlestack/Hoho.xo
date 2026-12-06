@@ -402,6 +402,45 @@ async def delete_tree_and_data(handle: str) -> bool:
         return True
 
 
+def _milk_key() -> str:
+    return f"{KEY_PREFIX}:milk_supporters"
+
+
+async def list_milk_supporters() -> list[dict[str, Any]]:
+    if is_kv_configured():
+        raw = await _kv_cmd("LRANGE", _milk_key(), 0, 49)
+        if not isinstance(raw, list):
+            return []
+        out: list[dict[str, Any]] = []
+        for item in raw:
+            dec = _decode_json(item)
+            if isinstance(dec, dict):
+                out.append(dec)
+        return out
+    with _FILE_LOCK:
+        items = _read_local_db().get("milk_supporters", [])
+        return list(items[:50]) if isinstance(items, list) else []
+
+
+async def append_milk_supporter(name: str, cups: int, message: str = "") -> dict[str, Any]:
+    entry = {
+        "name": (name or "Kind Friend").strip()[:40] or "Kind Friend",
+        "cups": max(1, min(99, int(cups))),
+        "message": (message or "").strip()[:120],
+        "at": datetime.now(UTC).isoformat(),
+    }
+    if is_kv_configured():
+        await _kv_pipeline([["LPUSH", _milk_key(), json.dumps(entry)], ["LTRIM", _milk_key(), 0, 49]])
+        return entry
+    with _FILE_LOCK:
+        db = _read_local_db()
+        lst = db.setdefault("milk_supporters", [])
+        lst.insert(0, entry)
+        db["milk_supporters"] = lst[:50]
+        _write_local_db(db)
+        return entry
+
+
 def to_public_tree_data(
     handle: str, meta: dict[str, Any] | None, messages: list[dict[str, Any]]
 ) -> dict[str, Any]:

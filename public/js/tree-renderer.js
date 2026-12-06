@@ -55,21 +55,22 @@
       return grid[row * size + col] === 1;
     };
 
-    const target = lowPower ? 4800 : 8200;
+    const target = lowPower ? 2200 : 3600;
     const golden = 2.399963229728653;
     let attempts = 0;
     let lightCount = 0;
     while (pts.length < target && attempts < target * 6) {
       attempts += 1;
-      const u = Math.max(0.002, Math.min(0.998, (pts.length + 0.5 + (rand() - 0.5) * 0.55) / target));
-      const hFrac = Math.pow(u, 0.76);
-      const y = 0.55 + hFrac * (TREE_HEIGHT - 0.72);
-      const tierPhase = (hFrac * 6.0) % 1;
-      const tierFactor = 0.68 + 0.32 * (1 - tierPhase);
-      const maxR = TREE_BASE_RADIUS * (1 - hFrac * 0.94) * tierFactor;
-      const radialBias = Math.pow(0.12 + 0.88 * rand(), 0.36);
+      const u = Math.max(0.002, Math.min(0.998, (pts.length + 0.5 + (rand() - 0.5) * 0.35) / target));
+      const hFrac = Math.pow(u, 0.78);
+      // Strictly clamped above y >= 1.48 so zero stray ASCII glyphs ever spill onto trunk, skirt, or gifts
+      const y = 1.48 + hFrac * (TREE_HEIGHT - 1.65);
+      const tierPhase = (hFrac * 5.0) % 1;
+      const tierFactor = 0.66 + 0.34 * (1 - tierPhase);
+      const maxR = TREE_BASE_RADIUS * 0.92 * (1 - hFrac * 0.93) * tierFactor;
+      const radialBias = Math.pow(0.24 + 0.76 * rand(), 0.42);
       const r = maxR * radialBias;
-      const theta = pts.length * golden + (rand() - 0.5) * 0.35;
+      const theta = pts.length * golden + (rand() - 0.5) * 0.22;
       const x = r * Math.cos(theta);
       const z = r * Math.sin(theta);
       const qrX = x / TREE_BASE_RADIUS;
@@ -78,8 +79,8 @@
       if (!isDark(qrX, qrZ) && rand() < 0.62) continue;
 
       const normA = (((theta / (Math.PI * 2)) % 1) + 1) % 1;
-      const isGarland = radialBias > 0.76 && Math.abs(((normA + hFrac * 3.5) % 1) - 0.5) < 0.052;
-      const isLight = !isGarland && radialBias > 0.64 && hFrac > 0.05 && hFrac < 0.95 && rand() < 0.22;
+      const isGarland = radialBias > 0.78 && Math.abs(((normA + hFrac * 3.5) % 1) - 0.5) < 0.048;
+      const isLight = !isGarland && radialBias > 0.68 && hFrac > 0.06 && hFrac < 0.95 && rand() < 0.24;
       if (isLight) lightCount += 1;
 
       const nebR = 4.6 + rand() * 5.4;
@@ -106,6 +107,294 @@
     // Trunk is now rendered as a sculpted layered walnut cone + festive tree skirt in _drawSolidConiferCore
     // (eliminates scattered vertical '|' pipe artifacts at the tree base).
     return { pts, lightCount };
+  }
+
+  // Crisp 16-bit Pixel-Art Layered Evergreen Sprite (96x124 virtual pixel grid, imageSmoothingEnabled = false)
+  function buildPixelTreeSprite(theme, isPhosphor) {
+    const W = 96, H = 124;
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    const px = (x, y, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), w, h); };
+
+    const cx = 48;
+    const baseY = 114;
+    const outline = isPhosphor ? "#031208" : "#0a1813";
+    const dark = isPhosphor ? "#052612" : (theme.foliage[0] || "#143d2b");
+    const mid = isPhosphor ? "#0d4d24" : (theme.foliage[1] || "#216144");
+    const bright = isPhosphor ? "#1f8543" : (theme.foliage[2] || "#378f65");
+    const hi = isPhosphor ? "#68e896" : (theme.foliage[3] || "#76e0a8");
+    const snowHi = isPhosphor ? "#bbf7d0" : "#ffffff";
+    const snowMid = isPhosphor ? "#86efac" : "#cfe0eb";
+    const snowSh = isPhosphor ? "#227a43" : "#5a7499";
+
+    // 1. Pixel scalloped crimson-and-gold tree skirt
+    for (let dy = -4; dy <= 4; dy += 1) {
+      const rw = Math.round(Math.sqrt(Math.max(0, 1 - (dy * dy) / 22)) * 22);
+      px(cx - rw, baseY + dy, isPhosphor ? "#0c3d1e" : (dy > 1 ? "#59131a" : "#9c2530"), rw * 2, 1);
+      px(cx - rw, baseY + dy, isPhosphor ? "#4ade80" : "#e8be5a", 1, 1);
+      px(cx + rw - 1, baseY + dy, isPhosphor ? "#4ade80" : "#e8be5a", 1, 1);
+    }
+    px(cx - 19, baseY + 4, isPhosphor ? "#4ade80" : "#e8be5a", 38, 1);
+
+    // 2. Crisp pixel-art tapered walnut trunk (no jagged '|' sticks!)
+    for (let y = 96; y <= baseY; y += 1) {
+      const t = (y - 96) / (baseY - 96);
+      const hw = Math.round(4 + t * 2.4);
+      px(cx - hw, y, isPhosphor ? "#041c0d" : "#26150c", hw * 2, 1);
+      px(cx - hw + 1, y, isPhosphor ? "#0a361a" : "#4d2d1b", hw * 2 - 2, 1);
+      px(cx - hw + 2, y, isPhosphor ? "#15592e" : "#73472c", Math.max(2, hw - 1), 1);
+      if (y % 4 === 0) px(cx + 1, y, isPhosphor ? "#041c0d" : "#2b180e", 1, 2);
+    }
+
+    // 3. Five overlapping stair-stepped pixel-art pine bough tiers (bottom to top)
+    const tiers = [
+      { yTop: 72, yBot: 102, halfW: 39, lobes: 7 },
+      { yTop: 55, yBot: 84, halfW: 33, lobes: 6 },
+      { yTop: 40, yBot: 67, halfW: 26, lobes: 5 },
+      { yTop: 26, yBot: 50, halfW: 19, lobes: 4 },
+      { yTop: 12, yBot: 34, halfW: 12, lobes: 3 },
+    ];
+
+    tiers.forEach((tier, ti) => {
+      const h = tier.yBot - tier.yTop;
+      // Under-bough ambient occlusion shadow band
+      for (let x = -tier.halfW + 3; x <= tier.halfW - 3; x += 1) {
+        const sc = Math.round(Math.abs(Math.sin((x / Math.max(1, tier.halfW)) * tier.lobes * 1.4)) * 2.5);
+        px(cx + x, tier.yBot + sc + 1, outline, 1, 2);
+      }
+      for (let y = tier.yTop; y <= tier.yBot; y += 1) {
+        const frac = (y - tier.yTop) / Math.max(1, h);
+        const wAtY = Math.max(1, Math.round((0.14 + 0.86 * Math.pow(frac, 0.86)) * tier.halfW));
+        for (let dx = -wAtY; dx <= wAtY; dx += 1) {
+          const nx = dx / Math.max(1, wAtY);
+          const scallop = frac > 0.78 ? Math.round(Math.abs(Math.sin(nx * tier.lobes * Math.PI * 0.5)) * 2.4) : 0;
+          const py = y + scallop;
+          if (Math.abs(dx) === wAtY) {
+            px(cx + dx, py, outline, 1, 1);
+            continue;
+          }
+          // Directional pixel lighting (top-left warm moonlight highlight -> right pine shadow) + dither
+          const dither = ((dx + py) & 1) === 0;
+          let col = mid;
+          if (nx < -0.25 && frac < 0.65) col = dither ? hi : bright;
+          else if (nx < 0.18 && frac < 0.78) col = dither ? bright : mid;
+          else if (nx > 0.42 || frac > 0.86) col = dither ? dark : outline;
+          else col = dither ? mid : dark;
+          px(cx + dx, py, col, 1, 1);
+        }
+      }
+      // 3-shade frosted snow caps resting on the upper-left & scalloped branch tips
+      if (ti < 5) {
+        const snowY = tier.yBot - 2;
+        for (let dx = -tier.halfW + 2; dx <= tier.halfW - 2; dx += 1) {
+          const wave = Math.sin((dx / Math.max(1, tier.halfW)) * tier.lobes * Math.PI * 0.55);
+          if (wave > 0.25) {
+            px(cx + dx, snowY - 1, snowHi, 1, 1);
+            px(cx + dx, snowY, snowMid, 1, 1);
+            px(cx + dx, snowY + 1, snowSh, 1, 1);
+          }
+        }
+      }
+    });
+
+    // 4. Draped golden pixel-art garland arcs across tiers
+    const garCol = isPhosphor ? "#86efac" : (theme.garland || "#e8be5a");
+    [31, 46, 63, 80, 96].forEach((gy, gi) => {
+      const span = 9 + gi * 6.5;
+      for (let x = -span; x <= span; x += 2) {
+        const u = x / span;
+        const droop = Math.round((1 - u * u) * 3.5);
+        px(cx + Math.round(x), gy + droop, garCol, 2, 1);
+      }
+    });
+
+    // 5. Cute pixel-art wrapped gift boxes sitting cleanly IN FRONT of the tree skirt
+    const drawGift = (gx, gy, gw, gh, bodyCol, shadeCol, ribCol) => {
+      px(gx - 1, gy - 1, outline, gw + 2, gh + 2);
+      px(gx, gy, bodyCol, gw, gh);
+      px(gx + Math.floor(gw * 0.6), gy, shadeCol, Math.ceil(gw * 0.4), gh);
+      px(gx + Math.floor(gw / 2) - 1, gy, ribCol, 2, gh);
+      px(gx, gy + Math.floor(gh / 2), ribCol, gw, 2);
+      px(gx + Math.floor(gw / 2) - 2, gy - 2, ribCol, 2, 2);
+      px(gx + Math.floor(gw / 2) + 1, gy - 2, ribCol, 2, 2);
+    };
+    drawGift(cx - 22, baseY - 4, 11, 9, isPhosphor ? "#15803d" : "#c53b41", isPhosphor ? "#0f5428" : "#8c2026", "#f5c451");
+    drawGift(cx + 10, baseY - 3, 10, 8, isPhosphor ? "#166534" : "#2a6d50", isPhosphor ? "#0d4021" : "#1a4a36", "#faf5eb");
+    drawGift(cx - 5, baseY - 2, 9, 7, isPhosphor ? "#22c55e" : "#e8be5a", isPhosphor ? "#15803d" : "#b88a28", "#c53b41");
+
+    return c;
+  }
+
+  // Handcrafted 16x14 Pixel Cat Sprites ("Mochi") & 14x9 Milk Bowl (empty / full)
+  function buildPixelCatSprites() {
+    const make = (w, h, rows, pal) => {
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const g = c.getContext("2d");
+      g.imageSmoothingEnabled = false;
+      rows.forEach((row, y) => {
+        for (let x = 0; x < row.length; x += 1) {
+          const ch = row[x];
+          if (ch !== "." && pal[ch]) {
+            g.fillStyle = pal[ch];
+            g.fillRect(x, y, 1, 1);
+          }
+        }
+      });
+      return c;
+    };
+
+    const catPal = {
+      K: "#1b141a", // dark outline / eyes
+      W: "#fff7ea", // warm cream fur
+      S: "#e8d5bc", // soft cream shadow
+      G: "#e39652", // ginger tabby patch
+      P: "#f4a6b8", // pink inner ear / nose
+      R: "#c53b41", // cozy holiday red scarf
+      Y: "#f5c451", // scarf gold trim
+    };
+
+    const sit = make(16, 14, [
+      "....K....K......",
+      "...KPK..KPK.....",
+      "...KGGKKWWK.....",
+      "..KWWGWWWWWK....",
+      "..KWKWWWWKWK....",
+      "..KWWWPWWWWK....",
+      "...KRRRRRRK.....",
+      "..KWWYRRWWWK..K.",
+      "..KWWWWWWWWK.KCK".replace("C", "G"),
+      "..KWWWWWSWWKKWK.",
+      "..KWWWWWSWWWWW..",
+      "..KWWK..KWWKK...",
+      "...KK....KK.....",
+      "................",
+    ], catPal);
+
+    const blink = make(16, 14, [
+      "....K....K......",
+      "...KPK..KPK.....",
+      "...KGGKKWWK.....",
+      "..KWWGWWWWWK....",
+      "..KWWWWWWWWK....",
+      "..KWWWPWWWWK....",
+      "...KRRRRRRK.....",
+      "..KWWYRRWWWK..K.",
+      "..KWWWWWWWWK.KGK",
+      "..KWWWWWSWWKKWK.",
+      "..KWWWWWSWWWWW..",
+      "..KWWK..KWWKK...",
+      "...KK....KK.....",
+      "................",
+    ], catPal);
+
+    const walk1 = make(16, 14, [
+      "..........K..K..",
+      ".........KPKKPK.",
+      ".........KGGWWK.",
+      ".K......KWWGWWWK",
+      "KGK.....KWWKWWKW",
+      ".KWK....KWWWWPWK",
+      "..KWWKKKKRRRRRK.",
+      "..KWWGGWWWWYRWK.",
+      "..KWWWWWWWWWWWK.",
+      "..KWWWSWWWSWWWK.",
+      "..KWK.KWK..KWK..",
+      ".KWK...KK...KWK.",
+      "..K..........K..",
+      "................",
+    ], catPal);
+
+    const walk2 = make(16, 14, [
+      "..........K..K..",
+      ".........KPKKPK.",
+      ".........KGGWWK.",
+      "..K.....KWWGWWWK",
+      ".KGK....KWWKWWKW",
+      "..KWK...KWWWWPWK",
+      "..KWWKKKKRRRRRK.",
+      "..KWWGGWWWWYRWK.",
+      "..KWWWWWWWWWWWK.",
+      "..KWWWSWWWSWWWK.",
+      "...KWK.KWK.KWK..",
+      "...KWK..KK.KWK..",
+      "....K.......K...",
+      "................",
+    ], catPal);
+
+    const drink1 = make(16, 14, [
+      "................",
+      "................",
+      ".K..............",
+      "KGK....KKKK.....",
+      ".KWK..KWWWWK....",
+      "..KWWKWWGGWWK...",
+      "..KWWWWWWWWWWK..",
+      "..KWWWWWSWRRRK..",
+      "..KWWWWWWKWWPK..",
+      "...KWK..KWKWWK..",
+      "...KWK..KWKPK...",
+      "....K....K......",
+      "................",
+      "................",
+    ], catPal);
+
+    const drink2 = make(16, 14, [
+      "................",
+      "................",
+      "..K.............",
+      ".KGK...KKKK.....",
+      "..KWK.KWWWWK....",
+      "..KWWKWWGGWWK...",
+      "..KWWWWWWWWWWK..",
+      "..KWWWWWSWRRRK..",
+      "..KWWWWWWKWWWK..",
+      "...KWK..KWKWP...",
+      "...KWK..KWK.....",
+      "....K....K......",
+      "................",
+      "................",
+    ], catPal);
+
+    const bowlPal = {
+      K: "#141926",
+      B: "#7aa2c9",
+      L: "#b8d4ee",
+      D: "#466382",
+      M: "#fffdf8",
+      C: "#e8eef5",
+      Y: "#f5c451",
+    };
+
+    const bowlEmpty = make(14, 9, [
+      "..............",
+      "..............",
+      "..KKKKKKKKKK..",
+      ".KDDDDDDDDDDK.",
+      ".KBLBBBBBBBKK.",
+      ".KBLLBBYBBBDK.",
+      "..KBBBBBBBDK..",
+      "...KKKKKKKK...",
+      "..............",
+    ], bowlPal);
+
+    const bowlFull = make(14, 9, [
+      "..............",
+      "...MMMMMMMM...",
+      "..KMMMMMMMMK..",
+      ".KMMCMMMMMMMK.",
+      ".KBLBBBBBBBKK.",
+      ".KBLLBBYBBBDK.",
+      "..KBBBBBBBDK..",
+      "...KKKKKKKK...",
+      "..............",
+    ], bowlPal);
+
+    return { sit, blink, walk1, walk2, drink1, drink2, bowlEmpty, bowlFull };
   }
 
   function createGlyphAtlasCanvas() {
@@ -255,6 +544,21 @@
       this.ornaments = [];
       this.qrMatrix = null;
       this.seedKey = "hoho";
+      this.milkCount = 0;
+      this.pixelTreeCache = new Map();
+      this.catSprites = buildPixelCatSprites();
+      this.cat = {
+        offsetX: -128,
+        dir: 1,
+        state: "sit", // "walk" | "sit" | "drink"
+        timer: 3.2,
+        targetX: -94,
+        hearts: [],
+        hovered: false,
+      };
+      this.catHit = { x: -999, y: -999, r: 28 };
+      this.bowlHit = { x: -999, y: -999, r: 24 };
+      this.ornPendulums = new Map();
 
       const urlSeed = typeof window !== "undefined" && window.location
         ? new URLSearchParams(window.location.search).get("seed")
@@ -431,7 +735,10 @@
           }
           this.hoveredOrnamentId = hit;
           const overStar = Math.hypot(this.mouseX - this.starHit.x, this.mouseY - this.starHit.y) <= this.starHit.r;
-          this.canvas.style.cursor = hit || overStar ? "pointer" : "grab";
+          const overCat = Math.hypot(this.mouseX - this.catHit.x, this.mouseY - this.catHit.y) <= this.catHit.r + 8;
+          const overBowl = Math.hypot(this.mouseX - this.bowlHit.x, this.mouseY - this.bowlHit.y) <= this.bowlHit.r + 8;
+          this.cat.hovered = Boolean(overCat || overBowl);
+          this.canvas.style.cursor = hit || overStar || overCat || overBowl ? "pointer" : "grab";
           return;
         }
         const dx = e.clientX - this.lastX;
@@ -466,6 +773,13 @@
             if (this.opts.onOrnamentClick) this.opts.onOrnamentClick(h.ornament);
             return;
           }
+        }
+        if (Math.hypot(cx - this.catHit.x, cy - this.catHit.y) <= this.catHit.r + 10 ||
+            Math.hypot(cx - this.bowlHit.x, cy - this.bowlHit.y) <= this.bowlHit.r + 10) {
+          this.cat.hearts.push({ x: this.catHit.x, y: this.catHit.y - 18, life: 1.0 });
+          this.cat.hearts.push({ x: this.catHit.x + 12, y: this.catHit.y - 24, life: 1.0 });
+          if (this.opts.onCatClick) this.opts.onCatClick();
+          return;
         }
         if (Math.hypot(cx - this.starHit.x, cy - this.starHit.y) <= this.starHit.r + 8) {
           this.launchRocketFirework(this.starHit.x, this.starHit.y);
@@ -512,6 +826,10 @@
 
     setHearthGlow(flag) {
       this.hearthOn = Boolean(flag);
+    }
+
+    setMilkCount(count) {
+      this.milkCount = Math.max(0, Number(count) || 0);
     }
 
     _ensureOrnamentSprite(idx) {
@@ -985,7 +1303,7 @@
       }
     }
 
-    // Solid Volumetric Shaded Evergreen Core + Sculpted Tapered Walnut Trunk & Festive Skirt
+    // Crisp 16-bit Pixel-Art Layered Evergreen Core (replaces flat smooth triangles!)
     _drawSolidConiferCore(ctx, theme, cam, explodeFactor) {
       const morphFade = Math.pow(Math.max(0, 1 - this.morph), 2.5);
       const vis = morphFade * (1 - this.nebula) * (1 - explodeFactor);
@@ -993,101 +1311,165 @@
       const isPhosphor = this.shaderMode === "phosphor";
       const isDim = this.shaderMode === "dim";
 
+      const cacheKey = `${theme.id || "fairy"}_${isPhosphor ? "p" : "n"}`;
+      let sprite = this.pixelTreeCache.get(cacheKey);
+      if (!sprite) {
+        sprite = buildPixelTreeSprite(theme, isPhosphor);
+        this.pixelTreeCache.set(cacheKey, sprite);
+      }
+
+      // Compute exact 3D projected height from trunk base (y=0.05) to apex (y=10.1) so pixel tree stays 1:1 zoom-locked
+      const topRy = (TREE_HEIGHT - TREE_HEIGHT * 0.48) * cam.cosX;
+      const topRz = (TREE_HEIGHT - TREE_HEIGHT * 0.48) * cam.sinX;
+      const topPersp = 18 / (18 - topRz);
+      const topY = cam.cy - topRy * cam.scale * topPersp;
+      const fullH = Math.max(80, (cam.baseY - topY) * 1.15);
+      const drawW = fullH * (sprite.width / sprite.height);
+      const drawX = Math.round(cam.cx - drawW / 2);
+      const drawY = Math.round(cam.baseY - fullH * (114 / 124));
+
       ctx.save();
-      ctx.globalAlpha = vis * (isDim ? 0.65 : 0.96);
-
-      // Festive scalloped velvet tree skirt sitting cleanly on cam.baseY
-      const skirtRx = 54 * cam.groundScale;
-      const skirtRy = 13 * cam.groundScale;
-      const skirtGrad = ctx.createRadialGradient(cam.cx, cam.baseY - 2 * cam.groundScale, 4, cam.cx, cam.baseY, skirtRx);
-      if (isPhosphor) {
-        skirtGrad.addColorStop(0, "#124d27");
-        skirtGrad.addColorStop(1, "#062110");
-      } else {
-        skirtGrad.addColorStop(0, "#a82c36");
-        skirtGrad.addColorStop(0.76, "#6d1b22");
-        skirtGrad.addColorStop(1, "#3f0e13");
-      }
-      ctx.fillStyle = skirtGrad;
-      ctx.beginPath();
-      ctx.ellipse(cam.cx, cam.baseY - 1 * cam.groundScale, skirtRx, skirtRy, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = isPhosphor ? "rgba(134, 239, 172, 0.45)" : "rgba(232, 190, 90, 0.62)";
-      ctx.lineWidth = Math.max(1.2, 1.8 * cam.groundScale);
-      ctx.stroke();
-
-      // Neat sculpted tapered walnut trunk (replaces jagged brown '|' sticks!)
-      const trunkTopY = cam.cy - ((1.05 - TREE_HEIGHT * 0.48) * cam.cosX) * cam.scale * (18 / (18 - (1.05 - TREE_HEIGHT * 0.48) * cam.sinX));
-      const trunkBotY = cam.baseY + 1 * cam.groundScale;
-      const topHalf = 11 * cam.groundScale;
-      const botHalf = 16.5 * cam.groundScale;
-      const trunkGrad = ctx.createLinearGradient(cam.cx - botHalf, trunkTopY, cam.cx + botHalf, trunkTopY);
-      if (isPhosphor) {
-        trunkGrad.addColorStop(0, "#051c0d");
-        trunkGrad.addColorStop(0.45, "#0d3d1e");
-        trunkGrad.addColorStop(1, "#04160a");
-      } else {
-        trunkGrad.addColorStop(0, "#2f1b10");
-        trunkGrad.addColorStop(0.38, "#6a4228");
-        trunkGrad.addColorStop(0.68, "#4c2d1b");
-        trunkGrad.addColorStop(1, "#24140b");
-      }
-      ctx.fillStyle = trunkGrad;
-      ctx.beginPath();
-      ctx.moveTo(cam.cx - topHalf, trunkTopY);
-      ctx.lineTo(cam.cx + topHalf, trunkTopY);
-      ctx.lineTo(cam.cx + botHalf, trunkBotY);
-      ctx.quadraticCurveTo(cam.cx, trunkBotY + 5 * cam.groundScale, cam.cx - botHalf, trunkBotY);
-      ctx.closePath();
-      ctx.fill();
-
-      // Soft warm specular wood-grain highlight along left bark ridge
-      ctx.strokeStyle = isPhosphor ? "rgba(134,239,172,0.16)" : "rgba(255, 222, 180, 0.14)";
-      ctx.lineWidth = Math.max(1, 1.6 * cam.groundScale);
-      ctx.beginPath();
-      ctx.moveTo(cam.cx - topHalf * 0.35, trunkTopY + 3);
-      ctx.lineTo(cam.cx - botHalf * 0.38, trunkBotY - 2);
-      ctx.stroke();
-
-      // 7 Lush Sculpted Scalloped Evergreen Tiers forming a storybook full conifer volume
-      const tiers = 7;
-      const deepCol = isPhosphor ? "#04210f" : (theme.foliage[0] || "#143b2a");
-      const midCol = isPhosphor ? "#0a4520" : (theme.foliage[1] || "#205d44");
-      const hiCol = isPhosphor ? "#166e36" : (theme.foliage[2] || "#2f8461");
-      for (let tier = 0; tier < tiers; tier += 1) {
-        const fBot = tier / tiers;
-        const fTop = Math.min(1, (tier + 1.38) / tiers);
-        if (1 - fTop > this.growProgress) continue;
-
-        const yBot = 0.72 + fBot * (TREE_HEIGHT - 0.9);
-        const yTop = 0.72 + fTop * (TREE_HEIGHT - 0.9);
-        const ryBot = (yBot - TREE_HEIGHT * 0.48) * cam.cosX;
-        const rzBot = (yBot - TREE_HEIGHT * 0.48) * cam.sinX;
-        const ryTop = (yTop - TREE_HEIGHT * 0.48) * cam.cosX;
-        const rzTop = (yTop - TREE_HEIGHT * 0.48) * cam.sinX;
-        const pBot = 18 / (18 - rzBot);
-        const pTop = 18 / (18 - rzTop);
-
-        const syBot = cam.cy - ryBot * cam.scale * pBot;
-        const syTop = cam.cy - ryTop * cam.scale * pTop;
-        const halfW = TREE_BASE_RADIUS * (1 - fBot * 0.85) * 0.96 * cam.scale * pBot;
-
-        const tg = ctx.createLinearGradient(cam.cx - halfW, syTop, cam.cx + halfW, syBot);
-        tg.addColorStop(0, deepCol);
-        tg.addColorStop(0.42, hiCol);
-        tg.addColorStop(0.72, midCol);
-        tg.addColorStop(1, "#06120d");
-        ctx.fillStyle = tg;
-
-        // Soft scalloped bough curve along bottom of each tier
+      ctx.globalAlpha = vis * (isDim ? 0.56 : 0.98);
+      ctx.imageSmoothingEnabled = false;
+      // Top-to-bottom growth reveal clip on load/theme switch
+      if (this.growProgress < 0.99) {
         ctx.beginPath();
-        ctx.moveTo(cam.cx, syTop);
-        ctx.quadraticCurveTo(cam.cx + halfW * 0.62, syTop + (syBot - syTop) * 0.56, cam.cx + halfW, syBot);
-        ctx.quadraticCurveTo(cam.cx + halfW * 0.52, syBot + 11 * cam.groundScale, cam.cx, syBot + 15 * cam.groundScale);
-        ctx.quadraticCurveTo(cam.cx - halfW * 0.52, syBot + 11 * cam.groundScale, cam.cx - halfW, syBot);
-        ctx.quadraticCurveTo(cam.cx - halfW * 0.62, syTop + (syBot - syTop) * 0.56, cam.cx, syTop);
-        ctx.closePath();
+        ctx.rect(drawX - 10, drawY - 10, drawW + 20, (fullH + 20) * this.growProgress);
+        ctx.clip();
+      }
+      ctx.drawImage(sprite, drawX, drawY, Math.round(drawW), Math.round(fullH));
+      ctx.restore();
+    }
+
+    // Interactive Roaming Pixel Cat ("Mochi") & Ko-fi Milk Bowl anchored 1:1 on the snowy horizon
+    _updateAndDrawMochi(ctx, w, h, t, dt, cam) {
+      if (this.morph > 0.65 || this.nebula > 0.5) {
+        this.catHit = { x: -999, y: -999, r: 0 };
+        this.bowlHit = { x: -999, y: -999, r: 0 };
+        return;
+      }
+      const gs = cam.groundScale;
+      const baseX = cam.cx;
+      const baseY = cam.baseY;
+      const vis = (1 - this.morph * 1.4) * (1 - this.nebula * 1.8);
+      const pxScale = Math.max(2, Math.round(2.6 * Math.min(1.55, gs)));
+
+      // Milk bowl anchored neatly to the left of the tree skirt
+      const bowlOffX = -96;
+      const bowlX = Math.round(baseX + bowlOffX * gs);
+      const bowlY = Math.round(baseY + 5 * gs);
+      const bowlImg = this.milkCount > 0 ? this.catSprites.bowlFull : this.catSprites.bowlEmpty;
+      const bw = bowlImg.width * pxScale;
+      const bh = bowlImg.height * pxScale;
+      this.bowlHit = { x: bowlX, y: bowlY - bh * 0.35, r: Math.max(22, bw * 0.65) };
+
+      // Update Mochi's state machine
+      if (!this.reducedMotion && !this.paused) {
+        this.cat.timer -= dt;
+        if (this.cat.state === "walk") {
+          const dx = this.cat.targetX - this.cat.offsetX;
+          const speed = 34;
+          if (Math.abs(dx) < 3) {
+            this.cat.offsetX = this.cat.targetX;
+            const nearBowl = Math.abs(this.cat.offsetX - (bowlOffX - 24)) < 16;
+            this.cat.state = nearBowl && this.milkCount > 0 ? "drink" : "sit";
+            this.cat.dir = nearBowl ? 1 : this.cat.dir;
+            this.cat.timer = this.cat.state === "drink" ? 4.8 : 3.4;
+          } else {
+            this.cat.dir = dx > 0 ? 1 : -1;
+            this.cat.offsetX += Math.sign(dx) * speed * dt;
+          }
+        } else if (this.cat.timer <= 0) {
+          // Pick next cozy destination: visit milk bowl often, or roam beside tree
+          const visitBowl = Math.random() < (this.milkCount > 0 ? 0.68 : 0.55);
+          const minOff = -Math.min(155, (w * 0.42) / Math.max(0.5, gs));
+          const maxOff = Math.min(155, (w * 0.42) / Math.max(0.5, gs));
+          this.cat.targetX = visitBowl
+            ? Math.max(minOff, bowlOffX - 24)
+            : minOff + Math.random() * (maxOff - minOff);
+          this.cat.state = "walk";
+          this.cat.timer = 6;
+        }
+        if (this.cat.state === "drink" && Math.random() < dt * 1.4) {
+          this.cat.hearts.push({ x: baseX + this.cat.offsetX * gs, y: baseY - 26 * gs, life: 1.0 });
+        }
+      }
+
+      const catX = Math.round(baseX + this.cat.offsetX * gs);
+      const catY = Math.round(baseY + 4 * gs);
+      let frame = this.catSprites.sit;
+      if (this.cat.state === "walk") {
+        frame = Math.floor(t * 6) % 2 === 0 ? this.catSprites.walk1 : this.catSprites.walk2;
+      } else if (this.cat.state === "drink") {
+        frame = Math.floor(t * 4.5) % 2 === 0 ? this.catSprites.drink1 : this.catSprites.drink2;
+      } else if (Math.sin(t * 1.4) > 0.92) {
+        frame = this.catSprites.blink;
+      }
+
+      const cw = frame.width * pxScale;
+      const ch = frame.height * pxScale;
+      this.catHit = { x: catX, y: catY - ch * 0.42, r: Math.max(24, cw * 0.58) };
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, vis));
+      ctx.imageSmoothingEnabled = false;
+
+      // Soft contact shadows on snow under bowl & Mochi
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.beginPath();
+      ctx.ellipse(bowlX, bowlY + 2, bw * 0.44, 4 * gs, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(catX, catY + 2, cw * 0.36, 4.5 * gs, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Draw pixel milk bowl
+      ctx.drawImage(bowlImg, Math.round(bowlX - bw / 2), Math.round(bowlY - bh + 4), bw, bh);
+
+      // Draw Mochi (flipped horizontally if facing left)
+      ctx.save();
+      ctx.translate(catX, catY - ch + 5);
+      if (this.cat.dir < 0 && this.cat.state === "walk") {
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(frame, Math.round(-cw / 2), 0, cw, ch);
+      ctx.restore();
+
+      // Cozy pixel speech bubble when hovered or gently pulsing while sitting by empty bowl
+      const showBubble = this.cat.hovered || (this.cat.state === "sit" && Math.abs(this.cat.offsetX - (bowlOffX - 24)) < 26 && Math.sin(t * 0.85) > 0.15);
+      if (showBubble) {
+        const msg = this.milkCount > 0 ? `♥ ${this.milkCount} milk!` : "milk bowl empty · Ko-fi?";
+        ctx.font = '600 10.5px "Nunito", system-ui, sans-serif';
+        const tw = ctx.measureText(msg).width + 16;
+        const bx = Math.max(10, Math.min(w - tw - 10, catX - tw / 2));
+        const by = catY - ch - 24;
+        ctx.fillStyle = "rgba(15, 19, 30, 0.94)";
+        ctx.beginPath();
+        ctx.roundRect(bx, by, tw, 22, 11);
         ctx.fill();
+        ctx.strokeStyle = this.milkCount > 0 ? "#7ef0b4" : "#e8be5a";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = this.milkCount > 0 ? "#bbf7d0" : "#fce8b2";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(msg, bx + tw / 2, by + 11.5);
+      }
+
+      // Floating pixel hearts when petted or drinking milk
+      for (let i = this.cat.hearts.length - 1; i >= 0; i -= 1) {
+        const ht = this.cat.hearts[i];
+        ht.y -= 26 * dt;
+        ht.life -= 0.75 * dt;
+        if (ht.life <= 0) {
+          this.cat.hearts.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.max(0, ht.life) * vis;
+        ctx.fillStyle = "#f472b6";
+        ctx.font = '700 13px "Nunito", sans-serif';
+        ctx.textAlign = "center";
+        ctx.fillText("♥", ht.x, ht.y);
       }
       ctx.restore();
     }
@@ -1379,20 +1761,28 @@
         ctx.restore();
       }
 
-      // Interactive Ornaments with Lazy-Loaded MIT SVG Sprites + Mobile Label Collision Avoidance
+      // Physically Branch-Attached Pendulum Ornaments (clasp pin + twine string + contact shadow + damped sway)
       this.hitOrnaments = [];
       const placedLabels = [];
       if (this.showOrnaments && this.morph < 0.55 && this.nebula < 0.5 && this.ornaments.length) {
         const projected = [];
         for (let i = 0; i < this.ornaments.length; i += 1) {
           const orn = this.ornaments[i];
-          const frac = ((i + 0.5) / Math.max(6, this.ornaments.length + 1)) * 0.78 + 0.1;
+          const count = this.ornaments.length;
+          // Distribute cleanly across 4 staggered bough tiers (alternating left/right front arcs when <= 6)
+          const frac = count <= 6
+            ? 0.16 + (i / Math.max(1, count - 1)) * 0.62
+            : ((i + 0.5) / Math.max(6, count + 1)) * 0.72 + 0.14;
           if (1 - frac > this.growProgress) continue;
-          const r = TREE_BASE_RADIUS * (1 - frac * 0.88) * 0.94 * (1 + explodeFactor * 1.9);
-          const ang = i * 2.39996 + (orn.seed || i) * 0.001;
+          const tierPhase = (frac * 5.0) % 1;
+          const tierFactor = 0.72 + 0.28 * (1 - tierPhase);
+          const r = TREE_BASE_RADIUS * 0.88 * (1 - frac * 0.88) * tierFactor * (1 + explodeFactor * 1.9);
+          const ang = count <= 6
+            ? ((i % 2 === 0 ? -0.68 : 0.68) + (i - 1.5) * 0.28)
+            : (i * 2.39996 + (orn.seed || i) * 0.001);
           const ox = r * Math.cos(ang);
           const oz = r * Math.sin(ang);
-          let oy = 0.9 + frac * (TREE_HEIGHT - 1.5);
+          let oy = 1.65 + frac * (TREE_HEIGHT - 2.35);
           if (this.dropAnim && this.dropAnim.id === orn.id) {
             const e = 1 - Math.pow(1 - this.dropAnim.progress, 3);
             oy = oy + (1 - e) * 6.5;
@@ -1403,15 +1793,22 @@
           const ry0 = oy - TREE_HEIGHT * 0.48;
           const ry = ry0 * cosX - rz * sinX;
           const rz2 = ry0 * sinX + rz * cosX;
-          if (rz2 < -3.0) continue;
+          if (rz2 < -2.4) continue;
 
           const persp = 18 / (18 - rz2);
+          const hookX = cx + rx * scale * persp;
+          const hookY = cy - ry * scale * persp;
+          const rad = Math.max(13, 16.5 * persp * Math.min(1.2, this.zoom));
+          const stringLen = Math.max(7, 10 * persp * Math.min(1.2, this.zoom));
           projected.push({
             orn,
-            x: cx + rx * scale * persp,
-            y: cy - ry * scale * persp,
+            hookX,
+            hookY,
+            stringLen,
+            x: hookX,
+            y: hookY + stringLen + rad * 0.85,
             z: rz2,
-            r: Math.max(15, 19 * persp * Math.min(1.2, this.zoom)),
+            r: rad,
           });
         }
         projected.sort((a, b) => a.z - b.z);
@@ -1421,20 +1818,69 @@
           const orn = item.orn;
           const isHover = this.hoveredOrnamentId === orn.id;
           const col = this.ornamentColors[orn.colorIdx % this.ornamentColors.length] || "#E8BE5A";
-          const sway = isHover ? Math.sin(t * 10) * 0.16 : Math.sin(t * 2 + i) * 0.04;
-          const drawR = item.r * (isHover ? 1.24 : 1.0);
+
+          // Real damped pendulum spring per ornament pivoted strictly at its branch clasp (hookX, hookY)
+          let pState = this.ornPendulums.get(orn.id);
+          if (!pState) {
+            pState = { angle: 0, vel: 0 };
+            this.ornPendulums.set(orn.id, pState);
+          }
+          if (!this.reducedMotion && !this.paused) {
+            const breeze = Math.sin(t * 2.1 + i * 1.7) * 0.045;
+            const hoverKick = isHover ? Math.sin(t * 9.5) * 0.14 : 0;
+            const targetA = breeze + hoverKick;
+            const acc = (targetA - pState.angle) * 26 - pState.vel * 4.8;
+            pState.vel += acc * dt;
+            pState.angle += pState.vel * dt;
+          }
+          const sway = pState.angle;
+          const drawR = item.r * (isHover ? 1.18 : 1.0);
+          const pivotLen = item.stringLen + drawR * 0.88;
+          const bobX = item.hookX - Math.sin(sway) * pivotLen;
+          const bobY = item.hookY + Math.cos(sway) * pivotLen;
 
           ctx.save();
           ctx.globalAlpha = (1 - this.morph * 1.8) * (1 - this.nebula * 1.8);
-          ctx.translate(item.x, item.y);
+
+          // 1. Contact shadow cast onto the pine bough directly behind the hanging ornament
+          ctx.fillStyle = "rgba(3, 10, 8, 0.45)";
+          ctx.beginPath();
+          ctx.ellipse(bobX + 2, bobY + 3, drawR * 0.82, drawR * 0.72, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 2. Pivot from exact branch attachment pin (hookX, hookY) so ornament is physically attached!
+          ctx.translate(item.hookX, item.hookY);
+          // Gold branch clasp loop pinned onto pine needles
+          ctx.fillStyle = "#e8be5a";
+          ctx.beginPath();
+          ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#3a2510";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
           ctx.rotate(sway);
 
-          const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, drawR * 1.55);
-          halo.addColorStop(0, col + (isHover ? "AA" : "50"));
+          // Metallic gold hanging wire / twine from clasp down to ornament crown cap
+          ctx.strokeStyle = "rgba(246, 208, 114, 0.9)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(0, 1);
+          ctx.lineTo(0, item.stringLen);
+          ctx.stroke();
+
+          // Tiny metallic gold ornament crown cap at top of bauble
+          ctx.fillStyle = "#e8be5a";
+          ctx.fillRect(-3, item.stringLen - 1, 6, 4);
+
+          ctx.translate(0, item.stringLen + drawR * 0.85);
+
+          const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, drawR * 1.45);
+          halo.addColorStop(0, col + (isHover ? "AA" : "45"));
           halo.addColorStop(1, "rgba(0,0,0,0)");
           ctx.fillStyle = halo;
           ctx.beginPath();
-          ctx.arc(0, 0, drawR * 1.55, 0, Math.PI * 2);
+          ctx.arc(0, 0, drawR * 1.45, 0, Math.PI * 2);
           ctx.fill();
 
           const sprite = this.svgSprites.get(orn.ornamentType % this.ornamentTypes.length);
@@ -1450,25 +1896,24 @@
           let labelRect = null;
           if (isHover || orn.badge) {
             const label = orn.badge || `#${orn.seq}`;
-            ctx.rotate(-sway);
+            ctx.restore();
+            ctx.save();
+            ctx.globalAlpha = (1 - this.morph * 1.8) * (1 - this.nebula * 1.8);
             ctx.font = '600 10.5px "Nunito", system-ui, sans-serif';
             const tw = ctx.measureText(label).width + 16;
             const lh = 20;
-            let lx = Math.max(10, Math.min(w - tw - 10, item.x - tw / 2));
-            let ly = item.y + drawR + 5;
-            // Nudge vertically if overlapping an already-placed badge pill (fixes 375px mobile pile-up)
-            for (let pass = 0; pass < 4; pass += 1) {
+            let lx = Math.max(10, Math.min(w - tw - 10, bobX - tw / 2));
+            let ly = bobY + drawR + 5;
+            for (let pass = 0; pass < 5; pass += 1) {
               const collides = placedLabels.some((r) =>
                 lx < r.x + r.w + 4 && lx + tw + 4 > r.x && ly < r.y + r.h + 4 && ly + lh + 4 > r.y
               );
               if (!collides) break;
-              ly += pass % 2 === 0 ? 24 : -46;
+              ly += pass % 2 === 0 ? 24 : -48;
             }
-            const relX = lx - item.x;
-            const relY = ly - item.y;
             ctx.fillStyle = "rgba(11, 14, 23, 0.92)";
             ctx.beginPath();
-            ctx.roundRect(relX, relY, tw, lh, 10);
+            ctx.roundRect(lx, ly, tw, lh, 10);
             ctx.fill();
             ctx.strokeStyle = isHover ? "#E8BE5A" : "rgba(246,242,233,0.18)";
             ctx.lineWidth = 1;
@@ -1476,14 +1921,17 @@
             ctx.fillStyle = isHover ? "#E8BE5A" : "#F6F2E9";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText(label, relX + tw / 2, relY + lh / 2 + 0.5);
+            ctx.fillText(label, lx + tw / 2, ly + lh / 2 + 0.5);
             labelRect = { x: lx, y: ly, w: tw, h: lh };
             placedLabels.push(labelRect);
           }
           ctx.restore();
-          this.hitOrnaments.push({ x: item.x, y: item.y, r: drawR, labelRect, ornament: orn });
+          this.hitOrnaments.push({ x: bobX, y: bobY, r: drawR, labelRect, ornament: orn });
         }
       }
+
+      // Draw Mochi the Roaming Pixel Cat & Milk Bowl right beside the tree base
+      this._updateAndDrawMochi(ctx, w, h, t, dt, cam);
 
       // Rocket Trails rising from snow hill -> burst into ASCII fireworks
       for (let i = this.rockets.length - 1; i >= 0; i -= 1) {
@@ -1579,7 +2027,7 @@
         ctx.font = `600 ${Math.max(12, Math.round(qrPlateSize * 0.042))}px "Fredoka", "Nunito", sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        const tag = this.seedKey && this.seedKey !== "hoho" ? `@${this.seedKey} · scan to hang a letter` : "Scan to visit Hoho.xo";
+        const tag = this.seedKey && this.seedKey !== "hoho" ? `Scan to message @${this.seedKey}` : "Scan to plant your own tree";
         ctx.fillText(tag, cx, top + qrPlateSize + footerH * 0.34);
         ctx.restore();
       }

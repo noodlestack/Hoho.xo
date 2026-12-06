@@ -788,56 +788,75 @@ canvas.tree-canvas {
 .mail-preview { margin: 0; font-size: 0.84rem; line-height: 1.4; }
 .mail-sub { margin: 4px 0 0; font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-dim); }
 
-/* Tactile 3D Wax-Sealed Envelope (full flap clearance below modal header — BUG-03) */
+/* Handcrafted Layered SVG Wax-Sealed Envelope (zero CSS 3D clipping bugs) */
 .envelope-stage {
   position: relative;
-  overflow: hidden;
-  display: flex; flex-direction: column; align-items: center; gap: 16px;
-  padding: 112px 14px 18px; perspective: 900px;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 6px 8px 14px;
 }
-.envelope-3d {
-  position: relative; width: 290px; height: 186px; cursor: pointer;
-  transform-style: preserve-3d; transition: transform 320ms var(--ease-out);
+.envelope-svg-wrap {
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 220ms var(--ease-out);
+  border-radius: 18px;
 }
-.envelope-3d:hover { transform: translateY(-4px) rotateX(4deg); }
-.env-back {
-  position: absolute; inset: 0; border-radius: 14px;
-  background: linear-gradient(145deg, #27342b, #16221b);
-  border: 1px solid rgba(246, 200, 103, 0.35);
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+@media (hover: hover) {
+  .envelope-svg-wrap:hover:not(.is-open) { transform: translateY(-4px); }
 }
-.env-letter-peek {
-  position: absolute; left: 16px; right: 16px; top: 14px; height: 140px;
-  border-radius: 10px; background: #faf5eb;
-  transition: transform 520ms var(--ease-out);
+.envelope-svg {
+  width: min(320px, 100%);
+  height: auto;
+  overflow: visible;
+  display: block;
 }
-.env-pocket {
-  position: absolute; inset: 0; border-radius: 14px;
-  background: linear-gradient(180deg, transparent 42%, #1d2c22 42%);
-  border-bottom: 1px solid rgba(246, 200, 103, 0.25);
-  clip-path: polygon(0 28%, 50% 62%, 100% 28%, 100% 100%, 0 100%);
+.svg-env-flap {
+  transform-box: view-box;
+  transform-origin: 180px 96px;
+  transition: transform 420ms var(--ease-out) 140ms;
 }
-.env-flap {
-  position: absolute; left: 0; right: 0; top: 0; height: 108px;
-  background: linear-gradient(180deg, #2b3e31, #1e2e24);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  transform-origin: top center;
-  transition: transform 480ms var(--ease-out);
-  border-top: 1px solid rgba(246, 200, 103, 0.4);
+.svg-env-letter {
+  transition: transform 440ms var(--ease-out) 340ms;
 }
-.wax-seal {
-  position: absolute; left: 50%; top: 96px; transform: translate(-50%, -50%);
-  width: 48px; height: 48px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #e04f56, #991b22);
-  border: 2px solid #f6c867;
-  color: #fde68a; font-size: 1.25rem; display: grid; place-items: center;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-  transition: transform 280ms var(--ease-out), opacity 280ms;
+.svg-env-seal {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 220ms var(--ease-out), opacity 200ms ease-out;
 }
-.envelope-3d.is-open .env-flap { transform: rotateX(170deg); }
-.envelope-3d.is-open .env-letter-peek { transform: translateY(-56px); }
-.envelope-3d.is-open .wax-seal { transform: translate(-50%, -50%) scale(1.4); opacity: 0; }
-.env-hint { margin: 0; font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent); }
+.svg-env-sparkles {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.5);
+  transition: transform 340ms var(--ease-out), opacity 260ms ease-out;
+}
+.envelope-svg-wrap.is-open .svg-env-seal {
+  transform: scale(1.38);
+  opacity: 0;
+}
+.envelope-svg-wrap.is-open .svg-env-sparkles {
+  opacity: 1;
+  transform: scale(1.25);
+}
+.envelope-svg-wrap.is-open .svg-env-flap {
+  transform: scaleY(-0.92);
+}
+.envelope-svg-wrap.is-open .svg-env-letter {
+  transform: translateY(-76px);
+}
+.env-hint { margin: 0; font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent); text-align: center; }
+
+.milk-status-bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 0.82rem; font-weight: 600; color: var(--text);
+}
+.milk-dot {
+  width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+  background: var(--accent);
+}
+.milk-dot.is-full { background: var(--emerald); }
 
 /* Cream Gift-Tag Stationery Letter Card (with brass eyelet grommet) */
 .letter-paper {
@@ -1086,7 +1105,12 @@ canvas.tree-canvas {
 
 @media (max-width: 767px) {
   .hide-xs { display: none !important; }
-  .stage-header-center { justify-content: flex-start; }
+  .stage-header-center {
+    justify-content: flex-start;
+    padding-right: 24px;
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 88%, transparent 100%);
+  }
   .view-tab, .shader-tab { min-height: 44px; height: 44px; padding: 0 10px; font-size: 0.76rem; }
   .export-fmt-tabs {
     display: flex;
