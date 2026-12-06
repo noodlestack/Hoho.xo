@@ -1033,6 +1033,20 @@ canvas.tree-canvas {
 .mobile-snap-bar { display: none; }
 .show-compact { display: inline-flex; }
 
+@media (max-width: 1480px) {
+  /* In split view (Owner Studio / Visitor panel open), stage-shell is ~392px narrower:
+     wrap view/shader tabs cleanly onto Row 2 so header controls NEVER overlap at 1081px..1480px! */
+  .hoho-app:not(.is-landing) .stage-header {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .hoho-app:not(.is-landing) .stage-header-center {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 @media (max-width: 1180px) {
   .hide-md { display: none !important; }
 }
@@ -1111,7 +1125,7 @@ canvas.tree-canvas {
     -webkit-mask-image: linear-gradient(to right, #000 0, #000 88%, transparent 100%);
     mask-image: linear-gradient(to right, #000 0, #000 88%, transparent 100%);
   }
-  .view-tab, .shader-tab { min-height: 44px; height: 44px; padding: 0 10px; font-size: 0.76rem; }
+  .view-tab, .shader-tab { min-height: 44px; height: 44px; min-width: 44px; padding: 0 11px; font-size: 0.76rem; }
   .export-fmt-tabs {
     display: flex;
     flex-wrap: wrap;

@@ -1354,8 +1354,8 @@
       const vis = (1 - this.morph * 1.4) * (1 - this.nebula * 1.8);
       const pxScale = Math.max(2, Math.round(2.6 * Math.min(1.55, gs)));
 
-      // Milk bowl anchored neatly to the left of the tree skirt
-      const bowlOffX = -96;
+      // Milk bowl anchored neatly to the left of the pixel gift boxes with clean breathing room
+      const bowlOffX = -118;
       const bowlX = Math.round(baseX + bowlOffX * gs);
       const bowlY = Math.round(baseY + 5 * gs);
       const bowlImg = this.milkCount > 0 ? this.catSprites.bowlFull : this.catSprites.bowlEmpty;
