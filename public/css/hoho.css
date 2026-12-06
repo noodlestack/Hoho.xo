@@ -639,7 +639,46 @@ canvas.tree-canvas {
   padding: 20px; border: 1px solid var(--line-strong); border-radius: 22px;
   background: #0e131e; display: flex; flex-direction: column; gap: 14px;
   box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(246, 242, 233, 0.22) transparent;
 }
+.modal-card::-webkit-scrollbar { width: 8px; }
+.modal-card::-webkit-scrollbar-track { background: transparent; }
+.modal-card::-webkit-scrollbar-thumb { background: rgba(246, 242, 233, 0.22); border-radius: 999px; }
+.modal-card::-webkit-scrollbar-thumb:hover { background: rgba(246, 242, 233, 0.35); }
+.modal-legal-foot {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding-top: 8px; border-top: 1px solid var(--line);
+  font-size: 0.74rem; color: var(--text-dim);
+}
+.modal-legal-foot a { text-decoration: none; }
+.modal-legal-foot a:hover { color: var(--accent); }
+.handle-preview-code { word-break: normal; overflow-wrap: break-word; }
+.nowrap-domain { white-space: nowrap; }
+.kofi-card {
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(232, 190, 90, 0.32);
+  background: rgba(232, 190, 90, 0.08);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.kofi-eyebrow { margin: 0; font-family: var(--font-display); font-size: 1.35rem; color: var(--text); }
+.kofi-copy { margin: 0; font-size: 0.82rem; line-height: 1.5; color: var(--text-dim); }
+.sr-ornaments-nav {
+  position: absolute; top: 64px; left: 16px; z-index: 18;
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.sr-ornament-btn {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); border: 0;
+}
+.sr-ornament-btn:focus {
+  position: static; width: auto; height: auto; margin: 0; clip: auto;
+  padding: 8px 12px; border-radius: var(--radius-pill);
+  border: 1px solid var(--accent); background: #0e131e; color: var(--text);
+  font-size: 0.76rem; font-weight: 600;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .modal-auth { width: min(440px, 100%); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .modal-head h2 { margin: 0; font-family: var(--font-display); font-size: 1.65rem; font-weight: 400; }
@@ -657,10 +696,12 @@ canvas.tree-canvas {
 .mail-preview { margin: 0; font-size: 0.84rem; line-height: 1.4; }
 .mail-sub { margin: 4px 0 0; font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-dim); }
 
-/* Tactile 3D Wax-Sealed Envelope */
+/* Tactile 3D Wax-Sealed Envelope (overflow clipped below modal header — BUG-03) */
 .envelope-stage {
+  position: relative;
+  overflow: hidden;
   display: flex; flex-direction: column; align-items: center; gap: 16px;
-  padding: 24px 10px 14px; perspective: 900px;
+  padding: 52px 10px 16px; perspective: 900px;
 }
 .envelope-3d {
   position: relative; width: 290px; height: 186px; cursor: pointer;
@@ -742,16 +783,22 @@ canvas.tree-canvas {
 .letter-body.is-hand { font-family: var(--font-hand); font-size: 1.55rem; }
 .letter-signoff { margin: 0; font-family: var(--font-hand); font-size: 1.2rem; color: #5b5347; }
 
+.preview-slot {
+  min-height: 180px; display: flex; align-items: center; justify-content: center;
+}
 .preview-img {
   display: block; max-height: 360px; max-width: 100%; margin: 0 auto;
   border-radius: 14px; border: 1px solid var(--line);
 }
 
+/* Anchored clear of both header & footer controls (BUG-01) */
 .toast-banner {
-  position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
-  z-index: 90; padding: 10px 16px; border-radius: var(--radius-pill);
+  position: fixed; bottom: 72px; top: auto; left: 50%; transform: translateX(-50%);
+  z-index: 90; max-width: min(90vw, 420px); text-align: center; text-wrap: balance;
+  padding: 10px 16px; border-radius: var(--radius-pill);
   border: 1px solid var(--line-strong); background: #121826; color: var(--text);
-  font-size: 0.8rem; font-weight: 600; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  font-size: 0.8rem; font-weight: 500; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
 }
 
 /* Legal & 404 */
@@ -803,30 +850,35 @@ canvas.tree-canvas {
   background: #121212;
 }
 
-/* Mobile Responsive Sheet */
+/* Mobile Responsive Sheet & 44px Touch Targets (BUG-02 & BUG-05) */
 .mobile-snap-bar { display: none; }
+.show-compact { display: none; }
 @media (max-width: 1260px) {
   .hide-md { display: none !important; }
+  .show-compact { display: inline-flex; }
 }
 @media (max-width: 1080px) {
   .hoho-app { grid-template-columns: 1fr; grid-template-rows: 1fr; }
   .stage-shell { height: 100dvh; }
-  .stage-header { grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 10px 12px 6px; }
-  .stage-header-center { grid-column: 1 / -1; justify-self: center; order: 3; flex-wrap: wrap; justify-content: center; }
-  .stage-header-right { gap: 6px; }
-  .stage-header-right .pill-btn { padding: 0 10px; font-size: 0.72rem; height: 34px; }
-  .stage-header-right .pill-btn.is-icon { width: 34px; padding: 0; }
-  .brand-pill { height: 34px; padding: 0 12px; font-size: 0.82rem; }
+  .stage-header { grid-template-columns: auto minmax(0, 1fr); gap: 6px; padding: 8px 10px 4px; }
+  .stage-header-center { grid-column: 1 / -1; justify-self: center; order: 3; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .stage-header-right { gap: 4px; }
+  .stage-header-right .pill-btn { padding: 0 10px; font-size: 0.72rem; min-height: 44px; height: 44px; min-width: 44px; }
+  .stage-header-right .pill-btn.is-icon { width: 44px; padding: 0; }
+  .brand-pill { min-height: 44px; height: 44px; padding: 0 12px; font-size: 0.82rem; }
+  .view-tab, .shader-tab { min-height: 36px; height: 36px; padding: 0 10px; }
   .hide-xs { display: none !important; }
-  /* Keep compact bottom action dock on landing mobile so tree stays 100% unobstructed */
+  /* Keep compact bottom action dock on landing mobile with 44px touch targets */
   .hoho-app:not(.is-landing) .stage-footer { display: none; }
   .hoho-app.is-landing .stage-footer {
     grid-template-columns: 1fr auto;
-    padding: 6px 12px max(12px, env(safe-area-inset-bottom));
+    padding: 4px 10px max(10px, env(safe-area-inset-bottom));
   }
   .hoho-app.is-landing .stage-footer-left { display: none; }
   .hoho-app.is-landing .stage-footer-center { justify-self: start; gap: 6px; }
-  .hoho-app.is-landing .stage-footer .pill-btn { height: 34px; padding: 0 11px; font-size: 0.74rem; }
+  .hoho-app.is-landing .stage-footer .pill-btn { min-height: 44px; height: 44px; padding: 0 11px; font-size: 0.74rem; }
+  .hoho-app.is-landing .stage-footer .pill-btn.is-icon { width: 44px; padding: 0; }
+  .toast-banner { bottom: 68px; }
   .landing-whisper { top: 2px; }
   .whisper-sub { display: none; }
   .panel-column {

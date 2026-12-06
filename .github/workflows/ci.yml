@@ -18,5 +18,7 @@ jobs:
         run: uv sync --frozen
       - name: Lint with Ruff
         run: uv run ruff check app tests
+      - name: Syntax-check frontend JavaScript modules
+        run: node --check public/js/app.js && node --check public/js/tree-renderer.js && node --check public/js/share-export.js && node --check public/js/audio-engine.js
       - name: Run pytest security & route suite
         run: uv run pytest -v

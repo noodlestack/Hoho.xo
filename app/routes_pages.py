@@ -19,6 +19,8 @@ from app.config import (
     TREE_THEMES,
     VISITOR_IDEA_PROMPTS,
     default_tree_config,
+    get_ga_measurement_id,
+    get_kofi_url,
     get_site_origin,
     get_support_links,
     parse_handle,
@@ -55,6 +57,7 @@ def _common_bootstrap(
         "ownerPrompts": OWNER_PROMPT_PRESETS,
         "visitorPrompts": VISITOR_IDEA_PROMPTS,
         "daysToChristmas": _days_to_christmas(),
+        "kofiUrl": get_kofi_url(),
         "supportLinks": get_support_links(),
     }
 
@@ -73,6 +76,7 @@ async def home_page(request: Request) -> HTMLResponse:
             "og_image": f"{origin}/opengraph-image",
             "noindex": False,
             "google_verification": os.environ.get("NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION", ""),
+            "ga_measurement_id": get_ga_measurement_id(),
             "mode": "studio",
             "handle": "",
             "public_tree": None,
@@ -114,6 +118,7 @@ async def visitor_tree_page(handle: str, request: Request) -> HTMLResponse:
             "og_image": f"{origin}/t/{clean}/opengraph-image",
             "noindex": True,
             "google_verification": "",
+            "ga_measurement_id": get_ga_measurement_id(),
             "mode": "visitor",
             "handle": clean,
             "public_tree": public_tree,

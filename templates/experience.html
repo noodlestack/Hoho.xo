@@ -39,11 +39,11 @@
       </div>
 
       <div class="stage-header-right">
-        <button type="button" id="btn-music-toggle" class="pill-btn" aria-label="Play holiday carols">
+        <button type="button" id="btn-music-toggle" class="pill-btn" aria-pressed="false" aria-label="Play holiday carols">
           <svg id="music-svg" class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
           <span id="music-label" class="hide-xs">Carols</span>
         </button>
-        <button type="button" id="btn-fire-toggle" class="pill-btn is-icon" aria-label="Toggle fireplace crackle" title="Fireplace hearth">
+        <button type="button" id="btn-fire-toggle" class="pill-btn is-icon" aria-pressed="false" aria-label="Toggle fireplace crackle" title="Fireplace hearth">
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12c2-2.96 0-7-1-8 0 3.038-1.773 4.741-3 6-1.226 1.26-2 3.24-2 5a6 6 0 1 0 12 0c0-1.532-1.056-3.94-2-5-1.786 3-2.791 3-4 2z"/></svg>
         </button>
         <button type="button" id="btn-playlist-open" class="pill-btn" aria-label="Open Spotify and music box" title="Spotify & Music Box">
@@ -70,6 +70,9 @@
       <canvas id="tree-canvas" class="tree-canvas"></canvas>
       <div id="stage-toast" class="toast-banner" role="status" aria-live="polite" hidden></div>
 
+      <!-- Keyboard & Screen-Reader Accessible Ornament List (mirrors canvas ornaments — BUG-06) -->
+      <nav id="accessible-ornaments" class="sr-ornaments-nav" aria-label="Tree ornaments and sample letters"></nav>
+
       <!-- Zero-Box Unobstructed Whisper Caption (never blocks the tree) -->
       {% if mode == "studio" %}
       <div id="landing-hero" class="landing-whisper" aria-label="Hoho.xo introduction">
@@ -87,7 +90,7 @@
           <button type="button" id="btn-zoom-in" class="zoom-btn" aria-label="Zoom in">+</button>
           <button type="button" id="btn-zoom-reset" class="zoom-btn" aria-label="Reset camera">↺</button>
         </div>
-        <span id="telemetry-pill" class="telemetry-pill hide-md" aria-hidden="true">60 fps · 4750 glyphs</span>
+        <span id="telemetry-pill" class="telemetry-pill hide-md" aria-hidden="true">Measuring…</span>
         {% if mode == "studio" %}
         <div id="landing-legal-dock" class="dock-legal hide-md">
           <button type="button" class="link-btn" id="btn-landing-support">Support</button>
@@ -111,6 +114,7 @@
         <button type="button" id="btn-env-open" class="pill-btn" title="Choose winter environment"><span class="hide-xs">World: </span><span id="env-cycle-label">Arctic Aurora</span></button>
         <button type="button" id="btn-explode" class="pill-btn hide-xs" title="Burst and reassemble tree">Explode</button>
         <button type="button" id="btn-fireworks" class="pill-btn hide-xs" title="Launch rocket fireworks">Fireworks</button>
+        <button type="button" id="btn-more-open" class="pill-btn is-icon show-compact" aria-label="More controls, zoom, support, and legal links" title="More controls &amp; info">⋯</button>
       </div>
     </footer>
   </section>
@@ -295,7 +299,7 @@
             <textarea id="visitor-body" rows="3" maxlength="320" placeholder="Leave a warm confession, wish, or Paskong chika..." required></textarea>
             <div class="field-meta">
               <span id="visitor-char-count">0 / 320</span>
-              <span>100% anonymous · No sign-in</span>
+              <span>Anonymous to tree owner · No sign-in</span>
             </div>
           </label>
 
@@ -320,6 +324,9 @@
         <span>noodlestack · Hoho.xo</span>
         <div class="panel-footer-links">
           <button type="button" class="link-btn" id="btn-support-open">Support</button>
+          {% if mode == "visitor" %}
+          <button type="button" class="link-btn" id="btn-report-tree">Report</button>
+          {% endif %}
           <a href="/privacy">Privacy</a>
           <a href="/terms">Terms</a>
         </div>
@@ -361,7 +368,7 @@
           <span class="handle-at">@</span>
           <input type="text" id="input-handle" maxlength="20" placeholder="mia_2026" autocomplete="username" required />
         </div>
-        <small class="field-hint">Friends message you at: <code id="handle-preview-url">hoho-xo.vercel.app/t/your_handle</code></small>
+        <small class="field-hint">Friends message you at: <code id="handle-preview-url" class="handle-preview-code"><span class="nowrap-domain">hoho-xo.vercel.app</span><wbr>/t/your_handle</code></small>
       </label>
       <label class="field">
         <span id="label-password">Create a password (min 6 characters)</span>
@@ -370,6 +377,13 @@
       <p id="auth-error" class="form-error" role="alert" hidden></p>
       <button type="submit" id="btn-auth-submit" class="btn btn-primary btn-full">Create Tree &amp; Get My QR →</button>
     </form>
+    <div class="modal-legal-foot">
+      <button type="button" class="link-btn" id="btn-auth-support">Support</button>
+      <span>·</span>
+      <a href="/privacy">Privacy</a>
+      <span>·</span>
+      <a href="/terms">Terms</a>
+    </div>
   </div>
 </div>
 
@@ -397,7 +411,7 @@
     <div class="modal-head">
       <span class="mono-sub" id="letter-title">Holiday Letter</span>
       <div class="btn-row">
-        <button type="button" id="btn-letter-handwriting" class="btn btn-sm">Handwriting</button>
+        <button type="button" id="btn-letter-handwriting" class="btn btn-sm" aria-pressed="false">Handwriting</button>
         <button type="button" class="icon-btn" data-close-modal="letter-modal" aria-label="Close">✕</button>
       </div>
     </div>
@@ -436,7 +450,7 @@
 <div id="share-modal" class="modal-backdrop" hidden>
   <div class="modal-card modal-share" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
     <div class="modal-head">
-      <h2 id="share-modal-title">Export 4K Card, Video &amp; Wallpaper</h2>
+      <h2 id="share-modal-title">Export Share Card, Video &amp; Wallpaper</h2>
       <button type="button" class="icon-btn" data-close-modal="share-modal" aria-label="Close">✕</button>
     </div>
     <div class="seg-tabs">
@@ -445,9 +459,9 @@
       <button type="button" class="seg-tab" data-export-fmt="square" aria-selected="false">1:1 Square</button>
       <button type="button" class="seg-tab" data-export-fmt="wallpaper" aria-selected="false">Wallpaper</button>
     </div>
-    <img id="share-preview-img" class="preview-img" alt="Generated share card preview" />
+    <div id="share-preview-slot" class="preview-slot"></div>
     <div class="btn-row">
-      <button type="button" id="btn-download-png" class="btn btn-primary">Download 4K PNG</button>
+      <button type="button" id="btn-download-png" class="btn btn-primary">Download HD PNG</button>
       <button type="button" id="btn-download-video" class="btn btn-ghost">Export 6.6s Loop Video</button>
     </div>
   </div>
@@ -533,14 +547,58 @@
   </div>
 </div>
 
-<!-- Support Modal -->
+<!-- Mobile / Compact More Controls & Legal Sheet (BUG-02 & BUG-06) -->
+<div id="more-modal" class="modal-backdrop" hidden>
+  <div class="modal-card modal-auth" role="dialog" aria-modal="true" aria-labelledby="more-modal-title">
+    <div class="modal-head">
+      <h2 id="more-modal-title">Tree Controls &amp; Info</h2>
+      <button type="button" class="icon-btn" data-close-modal="more-modal" aria-label="Close">✕</button>
+    </div>
+    <p class="section-label">Camera &amp; effects</p>
+    <div class="btn-row">
+      <button type="button" id="btn-more-zoom-in" class="btn btn-ghost">Zoom in (+)</button>
+      <button type="button" id="btn-more-zoom-out" class="btn btn-ghost">Zoom out (−)</button>
+    </div>
+    <div class="btn-row">
+      <button type="button" id="btn-more-reset" class="btn btn-ghost">Reset camera</button>
+      <button type="button" id="btn-more-explode" class="btn btn-ghost">Explode tree</button>
+    </div>
+    <button type="button" id="btn-more-fireworks" class="btn btn-ghost btn-full">Launch fireworks</button>
+
+    <p class="section-label">Renderer quality</p>
+    <div class="seg-tabs" role="group" aria-label="Renderer quality">
+      <button type="button" class="seg-tab" data-quality="auto" aria-selected="true">Auto</button>
+      <button type="button" class="seg-tab" data-quality="high" aria-selected="false">High</button>
+      <button type="button" class="seg-tab" data-quality="low" aria-selected="false">Calm / Low</button>
+    </div>
+
+    <p class="section-label">Ornaments on tree (keyboard accessible)</p>
+    <div id="more-ornaments-list" class="track-list"></div>
+
+    <div class="divider"></div>
+    <div class="modal-legal-foot">
+      <button type="button" class="link-btn" id="btn-more-support">Support Hoho.xo</button>
+      <span>·</span>
+      <a href="/privacy">Privacy</a>
+      <span>·</span>
+      <a href="/terms">Terms</a>
+    </div>
+  </div>
+</div>
+
+<!-- Support Modal (loaded on open; zero third-party scripts on tree page) -->
 <div id="support-modal" class="modal-backdrop" hidden>
   <div class="modal-card modal-support" role="dialog" aria-modal="true" aria-labelledby="support-title">
     <div class="modal-head">
       <h2 id="support-title">Support Hoho.xo</h2>
       <button type="button" class="icon-btn" data-close-modal="support-modal" aria-label="Close">✕</button>
     </div>
-    <p class="lead">Hoho.xo is free, ad-free, and zero-tracking. Optional tips help cover Redis &amp; hosting.</p>
+    <div id="kofi-featured-card" class="kofi-card" hidden>
+      <p class="kofi-eyebrow">Keep the holiday lights glowing</p>
+      <p class="kofi-copy">Enjoying Hoho.xo? Optional support helps cover hosting and upkeep. You choose any amount and complete checkout externally on Ko-fi — Hoho.xo never handles card details.</p>
+      <a id="kofi-cta-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full">Support on Ko-fi →</a>
+    </div>
+    <p class="lead" id="support-lead">Hoho.xo is free, ad-free, and zero-tracking. Optional support never gates letters or reveals sender identities.</p>
     <div id="support-links-list" class="track-list"></div>
   </div>
 </div>

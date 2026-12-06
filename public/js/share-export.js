@@ -62,9 +62,11 @@
   }
 
   async function renderInviteCard(treeUrl, qrMatrix, theme, config, aspect) {
-    const dims = aspect === "square" ? [1080, 1080] : aspect === "portrait" ? [1080, 1350] : [1080, 1920];
+    const isPortrait = aspect === "portrait" || aspect === "post";
+    const isSquare = aspect === "square";
+    const isStory = !isPortrait && !isSquare;
+    const dims = isSquare ? [1080, 1080] : isPortrait ? [1080, 1350] : [1080, 1920];
     const [w, h] = dims;
-    const isStory = aspect === "story";
     const scale = 2;
     const canvas = document.createElement("canvas");
     canvas.width = w * scale;
@@ -210,44 +212,48 @@
     return canvas.toDataURL("image/png");
   }
 
-  async function exportPhoneWallpaper(theme, qrMatrix, config) {
+  async function renderPhoneWallpaperDataUrl(treeCanvas, theme, config) {
     const w = 1170, h = 2532;
+    const th = theme || { swatch: "#E8BE5A", star: "#FFD86B" };
+    const cfg = config || {};
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext("2d");
 
-    ctx.fillStyle = "#06080D";
+    ctx.fillStyle = "#07080D";
     ctx.fillRect(0, 0, w, h);
-    const glow = ctx.createRadialGradient(w * 0.5, h * 0.58, 40, w * 0.5, h * 0.58, 900);
-    glow.addColorStop(0, theme.swatch + "28");
-    glow.addColorStop(1, "rgba(6,8,13,0)");
+    const glow = ctx.createRadialGradient(w * 0.5, h * 0.56, 40, w * 0.5, h * 0.56, 860);
+    glow.addColorStop(0, (th.swatch || "#E8BE5A") + "28");
+    glow.addColorStop(1, "rgba(7,8,13,0)");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
 
-    const cloud = window.HohoTreeRenderer.buildCloud(qrMatrix, config.handle || "wallpaper");
-    const cx = w * 0.5, baseY = h * 0.84, treeH = h * 0.52, treeR = w * 0.36;
-    const ramp = theme.glyphRamp || "@#%O*+=:-.";
+    if (treeCanvas && treeCanvas.width > 0 && treeCanvas.height > 0) {
+      const srcAspect = treeCanvas.width / treeCanvas.height;
+      const drawW = w * 1.15;
+      const drawH = drawW / srcAspect;
+      ctx.drawImage(treeCanvas, (w - drawW) / 2, h * 0.54 - drawH / 2, drawW, drawH);
+    }
+
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = '600 20px "JetBrains Mono", monospace';
+    ctx.fillStyle = "rgba(246, 242, 233, 0.72)";
+    ctx.font = '500 28px "JetBrains Mono", monospace';
+    ctx.fillText(`@${(cfg.handle || "hoho").toLowerCase()} · hoho.xo`, w / 2, h - 140);
+    return canvas.toDataURL("image/png");
+  }
 
-    for (let i = 0; i < cloud.length; i += 2) {
-      const p = cloud[i];
-      const rx = p.x * Math.cos(0.4) - p.z * Math.sin(0.4);
-      const px = cx + (rx / window.HohoTreeRenderer.TREE_BASE_RADIUS) * treeR;
-      const py = baseY - (p.y / window.HohoTreeRenderer.TREE_HEIGHT) * treeH;
-      ctx.fillStyle = p.kind === "light" ? theme.lights[p.lightIdx % 4] : p.kind === "trunk" ? theme.trunk : p.kind === "garland" ? theme.garland : theme.foliage[p.shade];
-      ctx.globalAlpha = p.kind === "light" ? 0.96 : 0.82;
-      ctx.fillText(p.kind === "light" ? "✦" : ramp[p.glyphIdx % ramp.length] || "*", px, py);
-    }
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = theme.star;
-    ctx.font = '700 64px "JetBrains Mono", monospace';
-    ctx.fillText("✦", cx, baseY - treeH - 24);
-
-    const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
-    return shareOrDownloadBlob(blob, `hoho-xo-${config.handle || "tree"}-wallpaper-1170x2532.png`, "image/png", "Hoho.xo Phone Wallpaper");
+  async function exportPhoneWallpaper(treeCanvas, theme, config) {
+    const dataUrl = await renderPhoneWallpaperDataUrl(treeCanvas, theme, config);
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    return shareOrDownloadBlob(
+      blob,
+      `hoho-xo-${(config && config.handle) || "tree"}-wallpaper-1170x2532.png`,
+      "image/png",
+      "Hoho.xo Phone Wallpaper"
+    );
   }
 
   async function exportStoryLoopVideo(treeUrl, qrMatrix, theme, config) {
@@ -358,7 +364,7 @@
   async function renderInvitePng(format, opts) {
     const o = opts || {};
     if (format === "wallpaper") {
-      return exportPhoneWallpaper(o.treeCanvas, o.theme, o.config || {});
+      return renderPhoneWallpaperDataUrl(o.treeCanvas, o.theme, o.config || {});
     }
     return renderInviteCard(o.shareUrl || "", o.qrMatrix, o.theme, o.config || {}, format || "story");
   }

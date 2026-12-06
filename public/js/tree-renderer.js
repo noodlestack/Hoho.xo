@@ -281,15 +281,8 @@
       });
 
       this.propSprites = new Map();
-      [
-        "snowy-house", "fireplace", "sleigh", "reindeer",
-        "candle", "campfire", "hot-chocolate", "yule-log",
-      ].forEach((name) => {
-        const img = new Image();
-        img.decoding = "async";
-        img.src = `/assets/props/${name}.svg`;
-        img.onload = () => this.propSprites.set(name, img);
-      });
+      this._propLoading = new Set();
+      this._ensurePropsForScenery(this.scenery);
 
       this.rotY = 0;
       this.tiltX = 0.07;
@@ -345,6 +338,11 @@
       this._lastT = performance.now();
       this._loop = (t) => {
         if (!this._running) return;
+        if (document.hidden) {
+          this._lastT = t;
+          requestAnimationFrame(this._loop);
+          return;
+        }
         const dt = Math.min(0.05, (t - this._lastT) / 1000);
         this._lastT = t;
         this._fpsFrames += 1;
@@ -382,6 +380,11 @@
 
     _bindPointer() {
       let downX = 0, downY = 0, moved = false;
+      this.canvas.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+        this.webgl = null;
+        this.backend = "canvas2d";
+      });
       this.canvas.addEventListener("pointerdown", (e) => {
         this.dragging = true;
         moved = false;
@@ -398,7 +401,11 @@
           let hit = null;
           for (let i = this.hitOrnaments.length - 1; i >= 0; i -= 1) {
             const h = this.hitOrnaments[i];
-            if (Math.hypot(this.mouseX - h.x, this.mouseY - h.y) <= h.r + 6) {
+            const hitCircle = Math.hypot(this.mouseX - h.x, this.mouseY - h.y) <= h.r + 8;
+            const hitLabel = h.labelRect &&
+              this.mouseX >= h.labelRect.x && this.mouseX <= h.labelRect.x + h.labelRect.w &&
+              this.mouseY >= h.labelRect.y && this.mouseY <= h.labelRect.y + h.labelRect.h;
+            if (hitCircle || hitLabel) {
               hit = h.ornament.id;
               break;
             }
@@ -431,7 +438,11 @@
 
         for (let i = this.hitOrnaments.length - 1; i >= 0; i -= 1) {
           const h = this.hitOrnaments[i];
-          if (Math.hypot(cx - h.x, cy - h.y) <= h.r + 8) {
+          const hitCircle = Math.hypot(cx - h.x, cy - h.y) <= h.r + 10;
+          const hitLabel = h.labelRect &&
+            cx >= h.labelRect.x - 4 && cx <= h.labelRect.x + h.labelRect.w + 4 &&
+            cy >= h.labelRect.y - 4 && cy <= h.labelRect.y + h.labelRect.h + 4;
+          if (hitCircle || hitLabel) {
             this.launchFirework(h.x, h.y, "#E8BE5A", 20);
             if (this.opts.onOrnamentClick) this.opts.onOrnamentClick(h.ornament);
             return;
@@ -494,12 +505,48 @@
       this.launchRocketFirework(this.cssW * 0.5, this.cssH * 0.24);
     }
 
+    _ensurePropsForScenery(sc) {
+      const map = {
+        aurora: ["sleigh"],
+        cabin: ["snowy-house"],
+        forest: ["sleigh", "reindeer"],
+        village: ["snowy-house"],
+        hearth: ["fireplace", "candle", "hot-chocolate"],
+        dusk: ["candle"],
+      };
+      (map[sc] || []).forEach((name) => {
+        if (this.propSprites.has(name) || this._propLoading.has(name)) return;
+        this._propLoading.add(name);
+        const img = new Image();
+        img.decoding = "async";
+        img.src = `/assets/props/${name}.svg`;
+        img.onload = () => this.propSprites.set(name, img);
+      });
+    }
+
+    setQuality(mode) {
+      const nextLow = mode === "low" ? true : mode === "high" ? false : Boolean(
+        (window.matchMedia && window.matchMedia("(max-width: 700px), (pointer: coarse)").matches) ||
+        (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+      );
+      if (nextLow !== this.lowPower) {
+        this.lowPower = nextLow;
+        const built = buildCloud(this.qrMatrix, "hoho", this.lowPower);
+        this.cloud = built.pts;
+        this.lightCount = built.lightCount;
+        this._resize();
+      }
+    }
+
     setState(patch) {
       if (patch.themeId && this.themes[patch.themeId]) {
         if (patch.themeId !== this.themeId && !this.reducedMotion) this.growProgress = 0.05;
         this.themeId = patch.themeId;
       }
-      if (patch.scenery) this.scenery = patch.scenery;
+      if (patch.scenery) {
+        this.scenery = patch.scenery;
+        this._ensurePropsForScenery(patch.scenery);
+      }
       if (patch.viewMode) this.viewMode = patch.viewMode;
       if (patch.shaderMode) {
         if (patch.shaderMode === "phosphor" && this.shaderMode !== "phosphor") {
@@ -1216,6 +1263,7 @@
             ctx.fill();
           }
 
+          let labelRect = null;
           if (isHover || orn.badge) {
             const label = orn.badge || `#${orn.seq}`;
             ctx.rotate(-sway);
@@ -1232,9 +1280,10 @@
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
             ctx.fillText(label, 0, drawR + 13);
+            labelRect = { x: item.x - tw / 2, y: item.y + drawR + 4, w: tw, h: 18 };
           }
           ctx.restore();
-          this.hitOrnaments.push({ x: item.x, y: item.y, r: drawR, ornament: orn });
+          this.hitOrnaments.push({ x: item.x, y: item.y, r: drawR, labelRect, ornament: orn });
         }
       }
 

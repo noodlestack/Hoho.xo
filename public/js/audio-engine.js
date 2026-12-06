@@ -214,7 +214,13 @@
   }
 
   function playTrack(idx) {
-    if (typeof idx === "number") trackIdx = ((idx % TRACKS.length) + TRACKS.length) % TRACKS.length;
+    const targetIdx = typeof idx === "number" ? ((idx % TRACKS.length) + TRACKS.length) % TRACKS.length : trackIdx;
+    // Clicking the currently active track toggles playback off (BUG-04)
+    if (playing && typeof idx === "number" && targetIdx === trackIdx) {
+      stop();
+      return;
+    }
+    trackIdx = targetIdx;
     const c = ensureCtx();
     if (!c) return;
     if (timer) clearInterval(timer);

@@ -304,3 +304,35 @@ def test_christmas_day_server_seal_and_sse_route(isolated_env, monkeypatch):
         res = client.get(f"/assets/props/{prop}")
         assert res.status_code == 200
         assert "<svg" in res.text
+
+    # Strict ornament/color bounds reject invalid values with 400
+    assert (
+        client.post(
+            "/api/trees/seal_2026/messages",
+            json={"body": "Out of bounds ornament", "ornamentType": 99},
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/trees/seal_2026/messages",
+            json={"body": "Negative color", "colorIdx": -1},
+        ).status_code
+        == 400
+    )
+
+    # Visitor abuse report endpoint records cleanly
+    rep = client.post("/api/trees/seal_2026/report", json={"reason": "Spam test"})
+    assert rep.status_code == 201
+    assert rep.json()["recorded"] is True
+
+    # Ko-fi HTTPS validation & GA4 dynamic CSP/script
+    monkeypatch.setenv("NEXT_PUBLIC_KOFI_URL", "https://ko-fi.com/noodlestack")
+    monkeypatch.setenv("NEXT_PUBLIC_GA_MEASUREMENT_ID", "G-NE8MCHEDKS")
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "G-NE8MCHEDKS" in home.text
+    assert "https://ko-fi.com/noodlestack" in home.text
+    assert "https://www.googletagmanager.com" in home.headers["content-security-policy"]
+    assert "DRAFT" not in client.get("/privacy").text
+    assert "DRAFT" not in client.get("/terms").text

@@ -596,17 +596,27 @@ async def api_messages_post(handle: str, request: Request) -> JSONResponse:
         return JSONResponse({"ok": False, "error": verdict["reason"]}, status_code=400)
 
     raw_orn = body.get("ornamentType")
-    orn_type = (
-        int(raw_orn) % len(ORNAMENT_TYPES)
-        if isinstance(raw_orn, int)
-        else secrets.randbelow(len(ORNAMENT_TYPES))
-    )
+    if raw_orn is None:
+        orn_type = secrets.randbelow(len(ORNAMENT_TYPES))
+    elif isinstance(raw_orn, int) and not isinstance(raw_orn, bool) and 0 <= raw_orn < len(ORNAMENT_TYPES):
+        orn_type = raw_orn
+    else:
+        return JSONResponse(
+            {"ok": False, "error": "Invalid ornament selection."},
+            status_code=400,
+            headers={"Cache-Control": "no-store"},
+        )
     raw_col = body.get("colorIdx")
-    color_idx = (
-        int(raw_col) % len(ORNAMENT_COLORS)
-        if isinstance(raw_col, int)
-        else secrets.randbelow(len(ORNAMENT_COLORS))
-    )
+    if raw_col is None:
+        color_idx = secrets.randbelow(len(ORNAMENT_COLORS))
+    elif isinstance(raw_col, int) and not isinstance(raw_col, bool) and 0 <= raw_col < len(ORNAMENT_COLORS):
+        color_idx = raw_col
+    else:
+        return JSONResponse(
+            {"ok": False, "error": "Invalid ornament color selection."},
+            status_code=400,
+            headers={"Cache-Control": "no-store"},
+        )
 
     msg = {
         "id": f"m_{secrets.token_hex(8)}",
@@ -661,7 +671,7 @@ async def api_message_patch(handle: str, msg_id: str, request: Request) -> JSONR
 
     body = await request.json()
     patch: dict[str, Any] = {}
-    if body.get("markRead") is True:
+    if body.get("markRead") is True or body.get("read") is True:
         patch["readAt"] = datetime.now(UTC).isoformat()
     if isinstance(body.get("starred"), bool):
         patch["starred"] = body["starred"]
@@ -669,11 +679,57 @@ async def api_message_patch(handle: str, msg_id: str, request: Request) -> JSONR
         patch["replied"] = True
     if body.get("reportReason"):
         patch["status"] = "hidden"
+        patch["reported"] = True
+        patch["reportReason"] = str(body.get("reportReason"))[:160]
 
     updated = await update_message(clean, msg_id, patch)
     if not updated:
         return JSONResponse({"ok": False, "error": "Message not found."}, status_code=404)
     return JSONResponse({"ok": True, "message": updated}, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/trees/{handle}/report")
+async def api_tree_report(handle: str, request: Request) -> JSONResponse:
+    """Discreet visitor abuse/safety report endpoint with rate limiting and idempotency."""
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    meta = await get_tree_meta(clean)
+    if not meta:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+
+    ip_hash = get_client_ip_hash(request)
+    rl = await check_rate_limit(f"report:{ip_hash}:{clean}", 3, 3600)
+    if not rl["allowed"]:
+        return JSONResponse(
+            {"ok": True, "recorded": True, "duplicate": True},
+            status_code=200,
+            headers={"Cache-Control": "no-store"},
+        )
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    reason = str(body.get("reason") or "Abusive or unsafe content").strip()[:200]
+    reports = list(meta.get("reports", []))
+    if not any(r.get("reporterHash") == ip_hash for r in reports):
+        reports.append(
+            {
+                "reporterHash": ip_hash,
+                "reason": reason,
+                "reportedAt": datetime.now(UTC).isoformat(),
+            }
+        )
+        meta["reports"] = reports[-50:]
+        await save_tree_meta(meta)
+    return JSONResponse(
+        {"ok": True, "recorded": True, "duplicate": False},
+        status_code=201,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.delete("/api/trees/{handle}/messages/{msg_id}")

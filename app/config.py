@@ -389,6 +389,19 @@ def get_site_origin() -> str:
     return "https://hoho-xo.vercel.app"
 
 
+GA_ID_RE = re.compile(r"^G-[A-Z0-9]{6,16}$")
+
+
+def get_ga_measurement_id() -> str:
+    raw = os.environ.get("NEXT_PUBLIC_GA_MEASUREMENT_ID", "").strip().upper()
+    return raw if GA_ID_RE.match(raw) else ""
+
+
+def get_kofi_url() -> str:
+    raw = os.environ.get("NEXT_PUBLIC_KOFI_URL", "").strip()
+    return raw if raw.startswith("https://") and "ko-fi.com/" in raw.lower() else ""
+
+
 def get_support_links() -> list[dict[str, str]]:
     specs = [
         ("NEXT_PUBLIC_KOFI_URL", "Ko-fi", "Buy a warm cocoa"),
@@ -407,6 +420,6 @@ def get_support_links() -> list[dict[str, str]]:
     out: list[dict[str, str]] = []
     for env_key, label, desc in specs:
         url = os.environ.get(env_key, "").strip()
-        if url.startswith(("https://", "http://")):
+        if url.startswith("https://"):
             out.append({"label": label, "description": desc, "url": url})
     return out

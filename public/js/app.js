@@ -107,9 +107,62 @@
     },
   });
 
+  const PREFS_KEY = "hoho_prefs_v1";
+  function loadPrefs() {
+    try { return JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"); } catch (_) { return {}; }
+  }
+  function savePrefs(patch) {
+    try {
+      const next = { ...loadPrefs(), ...patch };
+      localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+    } catch (_) {}
+  }
+  const SAVED_PREFS = loadPrefs();
+
+  function syncAccessibleOrnaments(list) {
+    const nav = $("accessible-ornaments");
+    const moreList = $("more-ornaments-list");
+    const renderInto = (container, isMore) => {
+      if (!container) return;
+      container.innerHTML = "";
+      if (!list.length) {
+        if (isMore) container.innerHTML = `<p class="lead">No ornaments on this tree yet.</p>`;
+        return;
+      }
+      list.slice(0, 12).forEach((orn) => {
+        const info = BOOT.ornamentTypes[orn.ornamentType % BOOT.ornamentTypes.length] || BOOT.ornamentTypes[0];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = isMore ? "mail-row" : "sr-ornament-btn";
+        const label = orn.badge ? `${orn.badge} (${info.name})` : `Ornament #${orn.seq} (${info.name})`;
+        if (isMore) {
+          btn.innerHTML = `<img src="${info.svg || "/assets/ornaments/ornament-red.svg"}" alt="" /><div><p class="mail-preview"><strong>${label}</strong></p><p class="mail-sub">${String(orn.id || "").startsWith("demo-") ? "Sample demo letter" : "Tree ornament"}</p></div>`;
+        } else {
+          btn.textContent = label;
+        }
+        btn.addEventListener("click", () => {
+          if (isMore) closeModal("more-modal");
+          if (String(orn.id || "").startsWith("demo-")) {
+            openLetterModal(orn, true);
+          } else if (state.mode === "studio" && state.authenticated) {
+            const found = state.messages.find((m) => m.id === orn.id);
+            if (found) openLetterModal(found, false);
+            else openMailModal();
+          } else {
+            showToast("Secret letter — only the tree owner can unwrap it");
+          }
+        });
+        container.appendChild(btn);
+      });
+    };
+    renderInto(nav, false);
+    renderInto(moreList, true);
+  }
+
   function syncRenderer() {
     const activeOrnaments =
       state.mode === "studio" && !state.authenticated ? DEMO_LETTERS : state.ornaments;
+    syncAccessibleOrnaments(activeOrnaments);
     renderer.setState({
       themeId: state.config.themeId || "fairy",
       scenery: state.config.scenery || "aurora",
@@ -142,11 +195,13 @@
     const qrBtn = $("btn-stage-qr");
     if (qrBtn) qrBtn.textContent = mode === "qr" ? "Tree" : "QR";
     if (window.HohoAudio) window.HohoAudio.playCue("qr");
+    if (mode === "qr" && !state.qrMatrix) refreshQrMatrix();
     syncRenderer();
   }
 
   function setShaderMode(mode) {
     state.shaderMode = mode;
+    savePrefs({ shaderMode: mode });
     document.querySelectorAll("[data-shader]").forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.shader === mode));
     });
@@ -170,6 +225,7 @@
   function setScenery(envId, persist) {
     const found = ENVS.find((e) => e.id === envId) || ENVS[0];
     state.config.scenery = found.id;
+    if (state.mode === "studio") savePrefs({ scenery: found.id });
     document.querySelectorAll("[data-env-id]").forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.envId === found.id));
     });
@@ -211,9 +267,7 @@
     });
     const openBtn = $("btn-env-open");
     if (openBtn) {
-      openBtn.addEventListener("click", () => {
-        if ($("env-modal")) $("env-modal").hidden = false;
-      });
+      openBtn.addEventListener("click", () => openModal("env-modal"));
     }
     setScenery(state.config.scenery || "aurora", false);
   }
@@ -404,8 +458,9 @@
 
   // Landing Hero CTAs
   function openAuthModal(tab) {
+    clearAuthDraft();
     setAuthTab(tab || "register");
-    if ($("auth-modal")) $("auth-modal").hidden = false;
+    openModal("auth-modal");
     setTimeout(() => {
       const inp = tab === "login" ? $("input-handle") : $("input-display-name");
       if (inp) inp.focus();
@@ -414,7 +469,6 @@
   if ($("btn-hero-plant")) $("btn-hero-plant").addEventListener("click", () => openAuthModal("register"));
   if ($("btn-landing-login")) $("btn-landing-login").addEventListener("click", () => openAuthModal("login"));
   if ($("btn-hero-demo")) $("btn-hero-demo").addEventListener("click", () => openLetterModal(DEMO_LETTERS[0], true));
-  if ($("btn-landing-support")) $("btn-landing-support").addEventListener("click", () => { if ($("support-modal")) $("support-modal").hidden = false; });
 
   // Mobile sheet snap bar
   document.querySelectorAll(".snap-btn").forEach((b) => {
@@ -426,35 +480,126 @@
     });
   });
 
-  // Modals close
+  // Accessible Modal Focus Trap & Focus Return
+  let activeModalId = null;
+  let lastFocusedEl = null;
+
+  function clearAuthDraft() {
+    if ($("input-display-name")) $("input-display-name").value = "";
+    if ($("input-handle")) $("input-handle").value = "";
+    if ($("input-password")) $("input-password").value = "";
+    if ($("auth-error")) $("auth-error").hidden = true;
+    updateHandlePreview("");
+  }
+
+  function updateHandlePreview(raw) {
+    const el = $("handle-preview-url");
+    if (!el) return;
+    const clean = (raw || "").toLowerCase().replace(/[^a-z0-9_]/g, "");
+    const host = window.location.host || "hoho-xo.vercel.app";
+    el.innerHTML = `<span class="nowrap-domain">${host}</span><wbr>/t/${clean || "your_handle"}`;
+  }
+
+  function openModal(id) {
+    const el = $(id);
+    if (!el) return;
+    if (id === "support-modal") renderSupportModal();
+    lastFocusedEl = document.activeElement;
+    activeModalId = id;
+    el.hidden = false;
+    setTimeout(() => {
+      const focusable = el.querySelector('input:not([hidden]):not([disabled]), button:not([hidden]):not([disabled]), a[href]');
+      if (focusable) focusable.focus();
+    }, 30);
+  }
+
+  function closeModal(id) {
+    const el = $(id);
+    if (!el) return;
+    el.hidden = true;
+    if (id === "auth-modal") clearAuthDraft();
+    if (activeModalId === id) {
+      activeModalId = null;
+      if (lastFocusedEl && typeof lastFocusedEl.focus === "function") {
+        lastFocusedEl.focus();
+      }
+      lastFocusedEl = null;
+    }
+  }
+
   document.querySelectorAll("[data-close-modal]").forEach((b) => {
-    b.addEventListener("click", () => {
-      const m = $(b.dataset.closeModal);
-      if (m) m.hidden = true;
-    });
+    b.addEventListener("click", () => closeModal(b.dataset.closeModal));
   });
   document.querySelectorAll(".modal-backdrop").forEach((bg) => {
-    bg.addEventListener("click", (e) => { if (e.target === bg) bg.hidden = true; });
+    bg.addEventListener("click", (e) => { if (e.target === bg) closeModal(bg.id); });
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      document.querySelectorAll(".modal-backdrop").forEach((m) => { m.hidden = true; });
+    if (e.key === "Escape" && activeModalId) {
+      closeModal(activeModalId);
+      return;
+    }
+    if (e.key === "Tab" && activeModalId) {
+      const modal = $(activeModalId);
+      if (!modal || modal.hidden) return;
+      const items = Array.from(modal.querySelectorAll('a[href], button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), [tabindex="0"]'))
+        .filter((node) => node.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
   });
 
-  // Audio, Reverb & Fireplace Controls
+  // Compact / Mobile More Controls Sheet (BUG-02)
+  if ($("btn-more-open")) $("btn-more-open").addEventListener("click", () => openModal("more-modal"));
+  if ($("btn-more-zoom-in")) $("btn-more-zoom-in").addEventListener("click", () => renderer.setZoom(renderer.zoom + 0.18));
+  if ($("btn-more-zoom-out")) $("btn-more-zoom-out").addEventListener("click", () => renderer.setZoom(renderer.zoom - 0.18));
+  if ($("btn-more-reset")) $("btn-more-reset").addEventListener("click", () => { renderer.resetCamera(); closeModal("more-modal"); });
+  if ($("btn-more-explode")) $("btn-more-explode").addEventListener("click", () => { closeModal("more-modal"); renderer.triggerExplode(); showToast("Tree scattered — reassembling"); });
+  if ($("btn-more-fireworks")) $("btn-more-fireworks").addEventListener("click", () => { closeModal("more-modal"); renderer.launchRocketFirework(renderer.cssW * 0.4, renderer.cssH * 0.24); renderer.launchRocketFirework(renderer.cssW * 0.65, renderer.cssH * 0.2); if (window.HohoAudio) window.HohoAudio.playCue("firework"); });
+  if ($("btn-more-support")) $("btn-more-support").addEventListener("click", () => { closeModal("more-modal"); openModal("support-modal"); });
+  if ($("btn-auth-support")) $("btn-auth-support").addEventListener("click", () => { closeModal("auth-modal"); openModal("support-modal"); });
+  document.querySelectorAll("[data-quality]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const q = b.dataset.quality;
+      savePrefs({ quality: q });
+      renderer.setQuality(q);
+      document.querySelectorAll("[data-quality]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+      showToast(`Renderer quality: ${q}`);
+    });
+  });
+
+  // Restore saved preferences (BUG-08: World, Shader, Audio timbre, Quality — never autoplay)
+  if (state.mode === "studio" && SAVED_PREFS.scenery) setScenery(SAVED_PREFS.scenery, false);
+  if (SAVED_PREFS.shaderMode) setShaderMode(SAVED_PREFS.shaderMode);
+  if (SAVED_PREFS.quality) {
+    renderer.setQuality(SAVED_PREFS.quality);
+    document.querySelectorAll("[data-quality]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.quality === SAVED_PREFS.quality)));
+  }
+
+  // Audio, Reverb & Fireplace Controls (with full aria-pressed — BUG-04)
   if (window.HohoAudio) {
+    if (SAVED_PREFS.audioMode) window.HohoAudio.setMode(SAVED_PREFS.audioMode);
     const musicBtn = $("btn-music-toggle");
     const fireBtn = $("btn-fire-toggle");
     const musicLabel = $("music-label");
-    const musicIcon = $("music-icon");
     const optFire = $("opt-fireplace");
 
     window.HohoAudio.subscribe((snap) => {
-      if (musicBtn) musicBtn.classList.toggle("is-playing", snap.playing);
-      if (musicIcon) musicIcon.textContent = snap.playing ? "❚❚" : "♪";
+      if (musicBtn) {
+        musicBtn.classList.toggle("is-playing", snap.playing);
+        musicBtn.setAttribute("aria-pressed", String(snap.playing));
+      }
       if (musicLabel) musicLabel.textContent = snap.playing ? snap.track.title : "Carols";
-      if (fireBtn) fireBtn.classList.toggle("is-playing", snap.fireOn);
+      if (fireBtn) {
+        fireBtn.classList.toggle("is-playing", snap.fireOn);
+        fireBtn.setAttribute("aria-pressed", String(snap.fireOn));
+      }
       if (optFire) optFire.checked = snap.fireOn;
       document.querySelectorAll("[data-audio-mode]").forEach((b) => {
         b.setAttribute("aria-selected", String(b.dataset.audioMode === snap.mode));
@@ -466,13 +611,16 @@
     if (fireBtn) {
       fireBtn.addEventListener("click", () => {
         window.HohoAudio.toggleFireplace();
-        showToast(fireBtn.classList.contains("is-playing") ? "🔥 Cozy fireplace hearth on" : "Fireplace off");
+        showToast(fireBtn.classList.contains("is-playing") ? "Fireplace hearth on" : "Fireplace off");
       });
     }
     if (optFire) optFire.addEventListener("change", () => window.HohoAudio.toggleFireplace());
-    if ($("btn-playlist-open")) $("btn-playlist-open").addEventListener("click", () => { $("playlist-modal").hidden = false; });
+    if ($("btn-playlist-open")) $("btn-playlist-open").addEventListener("click", () => openModal("playlist-modal"));
     document.querySelectorAll("[data-audio-mode]").forEach((b) => {
-      b.addEventListener("click", () => window.HohoAudio.setMode(b.dataset.audioMode));
+      b.addEventListener("click", () => {
+        savePrefs({ audioMode: b.dataset.audioMode });
+        window.HohoAudio.setMode(b.dataset.audioMode);
+      });
     });
   }
 
@@ -481,24 +629,45 @@
     if (!list || !window.HohoAudio) return;
     list.innerHTML = "";
     window.HohoAudio.TRACKS.forEach((tr, idx) => {
+      const isAct = snap.playing && snap.trackIdx === idx;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "mail-row" + (snap.playing && snap.trackIdx === idx ? " is-unread" : "");
-      btn.innerHTML = `<span>${snap.playing && snap.trackIdx === idx ? "▶" : "♪"}</span><div><p class="mail-preview"><strong>${tr.title}</strong></p><p class="mail-sub">${tr.artist}</p></div>`;
+      btn.className = "mail-row" + (isAct ? " is-unread" : "");
+      btn.setAttribute("aria-pressed", String(isAct));
+      btn.innerHTML = `<span>${isAct ? "❚❚" : "♪"}</span><div><p class="mail-preview"><strong>${tr.title}</strong></p><p class="mail-sub">${tr.artist}${isAct ? " · Playing (click to pause)" : ""}</p></div>`;
       btn.addEventListener("click", () => window.HohoAudio.playTrack(idx));
       list.appendChild(btn);
     });
   }
 
-  // Support Modal
-  if ($("btn-support-open")) $("btn-support-open").addEventListener("click", () => { $("support-modal").hidden = false; });
-  const supList = $("support-links-list");
-  if (supList) {
-    const links = BOOT.supportLinks || [];
-    supList.innerHTML = links.length
-      ? links.map((l) => `<a href="${l.url}" target="_blank" rel="noopener noreferrer" class="mail-row"><span>♥</span><div><p class="mail-preview"><strong>${l.label}</strong></p><p class="mail-sub">${l.description}</p></div></a>`).join("")
-      : `<p class="lead">Thank you for sharing Hoho.xo with friends! Optional donation links can be configured via environment variables.</p>`;
+  // Lazy-rendered Support Modal with warm Ko-fi card (loads only on open; zero third-party SDKs)
+  let supportRendered = false;
+  function renderSupportModal() {
+    if (supportRendered) return;
+    supportRendered = true;
+    const kofiCard = $("kofi-featured-card");
+    const kofiLink = $("kofi-cta-link");
+    const kofiUrl = BOOT.kofiUrl || "";
+    if (kofiUrl && kofiUrl.startsWith("https://") && kofiCard && kofiLink) {
+      kofiLink.href = kofiUrl;
+      kofiCard.hidden = false;
+    }
+    const supList = $("support-links-list");
+    if (supList) {
+      const others = (BOOT.supportLinks || []).filter((l) => l.url !== kofiUrl);
+      if (others.length) {
+        supList.innerHTML = others
+          .map((l) => `<a href="${l.url}" target="_blank" rel="noopener noreferrer" class="mail-row"><span>♥</span><div><p class="mail-preview"><strong>${l.label}</strong></p><p class="mail-sub">${l.description} · Opens externally</p></div></a>`)
+          .join("");
+      } else if (!kofiUrl) {
+        supList.innerHTML = `<p class="lead">Sharing your Hoho.xo tree with friends is the best support.</p>`;
+      } else {
+        supList.innerHTML = "";
+      }
+    }
   }
+  if ($("btn-support-open")) $("btn-support-open").addEventListener("click", () => openModal("support-modal"));
+  if ($("btn-landing-support")) $("btn-landing-support").addEventListener("click", () => openModal("support-modal"));
 
   // ==================== TACTILE 3D WAX-SEALED ENVELOPE & LETTER MODAL ====================
   function openLetterModal(msg, isDemo) {
@@ -543,13 +712,13 @@
       env3d.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); unfold(); } };
     }
 
-    $("letter-modal").hidden = false;
+    openModal("letter-modal");
 
     if (!isDemo && !msg.readAt && !msg.sealed) {
       fetch(`/api/trees/${encodeURIComponent(state.handle)}/messages/${encodeURIComponent(msg.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ read: true }),
+        body: JSON.stringify({ markRead: true }),
       }).then((r) => r.json()).then((d) => {
         if (d.ok) {
           msg.readAt = d.message.readAt;
@@ -562,6 +731,7 @@
 
   // ==================== STUDIO MODE (OWNER) ====================
   function setAuthTab(tab) {
+    if (state.authTab !== tab) clearAuthDraft();
     state.authTab = tab;
     document.querySelectorAll("[data-auth-tab]").forEach((b) => {
       b.setAttribute("aria-selected", String(b.dataset.authTab === tab));
@@ -579,10 +749,7 @@
 
     const handleInp = $("input-handle");
     if (handleInp) {
-      handleInp.addEventListener("input", () => {
-        const clean = handleInp.value.toLowerCase().replace(/[^a-z0-9_]/g, "");
-        if ($("handle-preview-url")) $("handle-preview-url").textContent = `${window.location.host}/t/${clean || "your_handle"}`;
-      });
+      handleInp.addEventListener("input", () => updateHandlePreview(handleInp.value));
     }
 
     if ($("auth-form")) {
@@ -676,7 +843,7 @@
     if ($("settings-form")) {
       $("settings-form").addEventListener("submit", async (e) => {
         e.preventDefault();
-        await patchTreeConfig({
+        const savedOk = await patchTreeConfig({
           displayName: $("set-display-name").value,
           prompt: $("set-prompt").value,
           instagramHandle: $("set-ig").value,
@@ -684,62 +851,100 @@
           christmasLock: $("set-christmas-lock").checked,
           pauseInbox: $("set-pause-inbox").checked,
         });
-        // Refresh mail list so Christmas Lock seal state reflects immediately
-        const r = await fetch(`/api/trees/${encodeURIComponent(state.handle)}/mail`);
-        const d = await r.json();
-        if (d.ok) {
-          state.messages = d.messages || [];
-          state.sealed = Boolean(d.sealed);
-          state.sealedUntil = d.sealedUntil || null;
-          updateStudioUI();
+        if (!savedOk) {
+          showToast("Could not save settings. Please try again.");
+          return;
         }
-        showToast("Settings saved!");
+        try {
+          const r = await fetch(`/api/trees/${encodeURIComponent(state.handle)}/mail`);
+          const d = await r.json();
+          if (r.ok && d.ok) {
+            state.messages = d.messages || [];
+            state.sealed = Boolean(d.sealed);
+            state.sealedUntil = d.sealedUntil || null;
+            updateStudioUI();
+          }
+        } catch (_) {}
+        showToast("Settings saved");
       });
     }
 
     if ($("btn-copy-link")) {
       $("btn-copy-link").addEventListener("click", () => {
-        navigator.clipboard.writeText(currentShareUrl()).then(() => showToast("Link copied!")).catch(() => showToast(currentShareUrl()));
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(currentShareUrl())
+            .then(() => showToast("Link copied"))
+            .catch(() => showToast("Could not copy automatically — select the link to copy"));
+        } else {
+          showToast(currentShareUrl());
+        }
       });
     }
     if ($("btn-toggle-qr")) $("btn-toggle-qr").addEventListener("click", () => setViewMode(state.viewMode === "qr" ? "front" : "qr"));
     if ($("btn-mail-open")) $("btn-mail-open").addEventListener("click", openMailModal);
     if ($("btn-mark-all-read")) {
       $("btn-mark-all-read").addEventListener("click", async () => {
-        await fetch(`/api/trees/${encodeURIComponent(state.handle)}/mail`, { method: "PATCH" });
-        state.messages.forEach((m) => { if (!m.readAt) m.readAt = new Date().toISOString(); });
-        updateStudioUI();
-        renderMailList();
-        showToast("All letters marked read.");
+        try {
+          const r = await fetch(`/api/trees/${encodeURIComponent(state.handle)}/mail`, { method: "PATCH" });
+          const d = await r.json();
+          if (!r.ok || !d.ok) { showToast("Could not update mail"); return; }
+          state.messages.forEach((m) => { if (!m.readAt) m.readAt = new Date().toISOString(); });
+          updateStudioUI();
+          renderMailList();
+          showToast("All letters marked read");
+        } catch (_) {
+          showToast("Network error updating mail");
+        }
       });
     }
-    if ($("btn-letter-handwriting")) $("btn-letter-handwriting").addEventListener("click", () => $("letter-body").classList.toggle("is-hand"));
+    if ($("btn-letter-handwriting")) {
+      $("btn-letter-handwriting").addEventListener("click", () => {
+        const body = $("letter-body");
+        const isHand = body.classList.toggle("is-hand");
+        const btn = $("btn-letter-handwriting");
+        btn.setAttribute("aria-pressed", String(isHand));
+        btn.textContent = isHand ? "Serif font" : "Handwriting";
+      });
+    }
     if ($("btn-letter-story")) {
       $("btn-letter-story").addEventListener("click", async () => {
         if (!state.activeLetter || !window.HohoShare) return;
-        const url = await window.HohoShare.renderLetterStoryPng(state.activeLetter, state.config);
-        window.HohoShare.downloadDataUrl(url, `hoho-letter-${state.handle}.png`);
-        showToast("9:16 Letter Story PNG downloaded!");
+        try {
+          if (!state.qrMatrix) await refreshQrMatrix();
+          const th = BOOT.themes[state.config.themeId] || BOOT.themes.fairy;
+          const url = await window.HohoShare.renderLetterStoryPng(state.activeLetter, state.config, th, state.qrMatrix, currentShareUrl());
+          window.HohoShare.downloadDataUrl(url, `hoho-letter-${state.handle}.png`);
+          showToast("9:16 Letter Story PNG downloaded");
+        } catch (_) {
+          showToast("Could not generate letter story image");
+        }
       });
     }
     if ($("btn-letter-delete")) {
       $("btn-letter-delete").addEventListener("click", async () => {
         if (!state.activeLetter) return;
         const id = state.activeLetter.id;
-        await fetch(`/api/trees/${encodeURIComponent(state.handle)}/messages/${encodeURIComponent(id)}`, { method: "DELETE" });
-        state.messages = state.messages.filter((m) => m.id !== id);
-        state.ornaments = state.ornaments.filter((o) => o.id !== id);
-        $("letter-modal").hidden = true;
-        updateStudioUI();
-        renderMailList();
-        syncRenderer();
-        showToast("Letter deleted.");
+        try {
+          const r = await fetch(`/api/trees/${encodeURIComponent(state.handle)}/messages/${encodeURIComponent(id)}`, { method: "DELETE" });
+          const d = await r.json();
+          if (!r.ok || !d.ok) { showToast("Could not delete letter"); return; }
+          state.messages = state.messages.filter((m) => m.id !== id);
+          state.ornaments = state.ornaments.filter((o) => o.id !== id);
+          closeModal("letter-modal");
+          updateStudioUI();
+          renderMailList();
+          syncRenderer();
+          showToast("Letter deleted");
+        } catch (_) {
+          showToast("Network error deleting letter");
+        }
       });
     }
 
     if ($("btn-open-share")) {
       $("btn-open-share").addEventListener("click", async () => {
-        $("share-modal").hidden = false;
+        openModal("share-modal");
+        if (!state.qrMatrix) await refreshQrMatrix();
         await refreshExportPreview();
       });
     }
@@ -752,9 +957,14 @@
     });
     if ($("btn-download-png")) {
       $("btn-download-png").addEventListener("click", async () => {
-        const url = await renderCurrentExport();
-        if (url) window.HohoShare.downloadDataUrl(url, `hoho-${state.handle}-${state.exportFmt}.png`);
-        showToast("4K PNG downloaded!");
+        try {
+          const url = await renderCurrentExport();
+          if (!url) { showToast("Could not export PNG"); return; }
+          window.HohoShare.downloadDataUrl(url, `hoho-${state.handle}-${state.exportFmt}.png`);
+          showToast("HD PNG downloaded");
+        } catch (_) {
+          showToast("Export failed in this browser");
+        }
       });
     }
     if ($("btn-download-video")) {
@@ -833,20 +1043,41 @@
     });
   }
   async function refreshExportPreview() {
+    const slot = $("share-preview-slot");
+    if (!slot) return;
     const url = await renderCurrentExport();
-    if (url && $("share-preview-img")) $("share-preview-img").src = url;
+    if (!url) {
+      slot.innerHTML = `<p class="lead">Preview unavailable in this browser.</p>`;
+      return;
+    }
+    let img = $("share-preview-img");
+    if (!img) {
+      img = document.createElement("img");
+      img.id = "share-preview-img";
+      img.className = "preview-img";
+      img.alt = "Generated share card preview";
+      slot.innerHTML = "";
+      slot.appendChild(img);
+    }
+    img.src = url;
   }
 
   async function patchTreeConfig(patch) {
     state.config = { ...state.config, ...patch };
     updateStudioUI();
     syncRenderer();
-    if (!state.authenticated || !state.handle) return;
-    await fetch(`/api/trees/${encodeURIComponent(state.handle)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ config: patch }),
-    }).catch(() => {});
+    if (!state.authenticated || !state.handle) return true;
+    try {
+      const res = await fetch(`/api/trees/${encodeURIComponent(state.handle)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ config: patch }),
+      });
+      const data = await res.json();
+      return Boolean(res.ok && data.ok);
+    } catch (_) {
+      return false;
+    }
   }
 
   function enterAuthenticatedStudio(data) {
@@ -929,7 +1160,7 @@
 
   function openMailModal() {
     renderMailList();
-    $("mail-modal").hidden = false;
+    openModal("mail-modal");
   }
 
   function renderMailList() {
@@ -1013,7 +1244,7 @@
       if ($("btn-google-disconnect-modal")) {
         $("btn-google-disconnect-modal").hidden = !state.authenticated || !state.linkedProviders.includes("google");
       }
-      $("google-account-modal").hidden = false;
+      openModal("google-account-modal");
     }
 
     if ($("btn-header-google")) $("btn-header-google").addEventListener("click", openGoogleAccountModal);
@@ -1094,7 +1325,6 @@
         }
       }
 
-      refreshQrMatrix();
       syncRenderer();
     }
 
@@ -1187,7 +1417,24 @@
       });
     }
 
-    refreshQrMatrix();
+    if ($("btn-report-tree")) {
+      $("btn-report-tree").addEventListener("click", async () => {
+        if (!window.confirm(`Report @${state.handle} for abusive or unsafe content?`)) return;
+        try {
+          const r = await fetch(`/api/trees/${encodeURIComponent(state.handle)}/report`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reason: "Visitor safety report" }),
+          });
+          const d = await r.json();
+          if (r.ok && d.ok) showToast(d.duplicate ? "Report already received — thank you" : "Report recorded — thank you");
+          else showToast("Could not submit report");
+        } catch (_) {
+          showToast("Network error submitting report");
+        }
+      });
+    }
+
     syncRenderer();
     connectLiveStream(state.handle);
   }
