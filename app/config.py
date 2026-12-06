@@ -186,22 +186,22 @@ TREE_THEMES: dict[str, dict[str, Any]] = {
 }
 
 ORNAMENT_TYPES: list[dict[str, str]] = [
-    {"name": "Bauble", "glyph": "●"},
-    {"name": "Star", "glyph": "★"},
-    {"name": "Candy Cane", "glyph": "J"},
-    {"name": "Bell", "glyph": "▲"},
-    {"name": "Gift", "glyph": "■"},
-    {"name": "Snowflake", "glyph": "❄"},
-    {"name": "Heart", "glyph": "♥"},
-    {"name": "Stocking", "glyph": "L"},
-    {"name": "Wreath", "glyph": "◎"},
-    {"name": "Ribbon", "glyph": "∞"},
-    {"name": "Candle", "glyph": "i"},
-    {"name": "Gingerbread", "glyph": "웃"},
-    {"name": "Pinecone", "glyph": "♦"},
-    {"name": "Crescent", "glyph": "☾"},
-    {"name": "Mitten", "glyph": "♣"},
-    {"name": "Angel", "glyph": "✦"},
+    {"name": "Ruby Bauble", "glyph": "●", "svg": "/assets/ornaments/ornament-red.svg"},
+    {"name": "Star", "glyph": "★", "svg": "/assets/ornaments/christmas-star.svg"},
+    {"name": "Candy Cane", "glyph": "J", "svg": "/assets/ornaments/candy-cane.svg"},
+    {"name": "Jingle Bell", "glyph": "▲", "svg": "/assets/ornaments/jingle-bell.svg"},
+    {"name": "Gift Box", "glyph": "■", "svg": "/assets/ornaments/gift-box.svg"},
+    {"name": "Snowflake", "glyph": "❄", "svg": "/assets/ornaments/snowflake.svg"},
+    {"name": "Gold Bauble", "glyph": "◆", "svg": "/assets/ornaments/ornament-gold.svg"},
+    {"name": "Stocking", "glyph": "L", "svg": "/assets/ornaments/red-stocking.svg"},
+    {"name": "Wreath", "glyph": "◎", "svg": "/assets/ornaments/wreath.svg"},
+    {"name": "Snow Globe", "glyph": "○", "svg": "/assets/ornaments/snow-globe.svg"},
+    {"name": "Snowman", "glyph": "☃", "svg": "/assets/ornaments/snowman.svg"},
+    {"name": "Gingerbread", "glyph": "웃", "svg": "/assets/ornaments/gingerbread-man.svg"},
+    {"name": "Emerald Bauble", "glyph": "♦", "svg": "/assets/ornaments/ornament-green.svg"},
+    {"name": "Sapphire Bauble", "glyph": "☾", "svg": "/assets/ornaments/ornament-blue.svg"},
+    {"name": "Amethyst Bauble", "glyph": "♣", "svg": "/assets/ornaments/ornament-purple.svg"},
+    {"name": "Fairy Lights", "glyph": "✦", "svg": "/assets/ornaments/christmas-lights.svg"},
 ]
 
 ORNAMENT_COLORS: list[str] = [

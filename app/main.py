@@ -70,8 +70,8 @@ app.include_router(oauth_router)
 app.include_router(api_router)
 app.include_router(pages_router)
 
-# Mount self-hosted static assets (`public/{css,js,fonts,audio,icons}`)
-for folder in ("css", "js", "fonts", "audio", "icons"):
+# Mount self-hosted static assets (`public/{css,js,fonts,audio,icons,assets}`)
+for folder in ("css", "js", "fonts", "audio", "icons", "assets"):
     folder_path = PUBLIC_DIR / folder
     if folder_path.exists():
         app.mount(f"/{folder}", StaticFiles(directory=str(folder_path)), name=folder)

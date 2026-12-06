@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import os
 import secrets
 import time
+from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from app.config import (
     ORNAMENT_COLORS,
@@ -50,6 +53,48 @@ from app.store import (
 )
 
 router = APIRouter()
+
+# In-process SSE subscribers for real-time ornament drops per handle
+_STREAM_SUBSCRIBERS: dict[str, set[asyncio.Queue[dict[str, Any]]]] = defaultdict(set)
+
+
+def _christmas_unlock_iso(now: datetime | None = None) -> tuple[bool, str | None]:
+    """Return (is_sealed_now, sealed_until_iso) for Christmas Day (Dec 25 00:00 UTC)."""
+    cur = now or datetime.now(UTC)
+    target = datetime(cur.year, 12, 25, 0, 0, tzinfo=UTC)
+    if cur < target:
+        return True, target.isoformat().replace("+00:00", "Z")
+    return False, None
+
+
+def _apply_christmas_lock(
+    config: dict[str, Any], messages: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], bool, str | None]:
+    """Server-enforced Dec 25 seal: redacts letter bodies before Christmas Day when enabled."""
+    if not config.get("christmasLock"):
+        return messages, False, None
+    is_sealed, until_iso = _christmas_unlock_iso()
+    if not is_sealed:
+        return messages, False, None
+    redacted = [
+        {
+            **m,
+            "body": "",
+            "sealed": True,
+            "sealedUntil": until_iso,
+        }
+        for m in messages
+    ]
+    return redacted, True, until_iso
+
+
+def _broadcast_ornament_drop(handle: str, ornament: dict[str, Any]) -> None:
+    queues = list(_STREAM_SUBSCRIBERS.get(handle, ()))
+    for q in queues:
+        try:
+            q.put_nowait({"type": "ornament", "ornament": ornament})
+        except asyncio.QueueFull:
+            pass
 
 
 @router.get("/api/health")
@@ -128,7 +173,8 @@ async def api_trees_post(request: Request) -> JSONResponse:
                 {"ok": False, "authenticated": False, "handle": handle},
                 headers={"Cache-Control": "no-store"},
             )
-        msgs = await list_messages(handle)
+        raw_msgs = await list_messages(handle)
+        msgs, sealed, sealed_until = _apply_christmas_lock(existing["config"], raw_msgs)
         res = JSONResponse(
             {
                 "ok": True,
@@ -139,6 +185,8 @@ async def api_trees_post(request: Request) -> JSONResponse:
                 "linkedProviders": [b["provider"] for b in existing.get("oauthBindings", [])],
                 "config": existing["config"],
                 "messages": msgs,
+                "sealed": sealed,
+                "sealedUntil": sealed_until,
             },
             headers={"Cache-Control": "no-store"},
         )
@@ -368,7 +416,8 @@ async def api_mail_get(handle: str, request: Request) -> JSONResponse:
         token, meta.get("ownerTokenHash", ""), clean, meta.get("passwordHash", "")
     ):
         return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
-    msgs = await list_messages(clean)
+    raw_msgs = await list_messages(clean)
+    msgs, sealed, sealed_until = _apply_christmas_lock(meta["config"], raw_msgs)
     return JSONResponse(
         {
             "ok": True,
@@ -376,8 +425,53 @@ async def api_mail_get(handle: str, request: Request) -> JSONResponse:
             "config": meta["config"],
             "messages": msgs,
             "unreadCount": sum(1 for m in msgs if not m.get("readAt")),
+            "sealed": sealed,
+            "sealedUntil": sealed_until,
         },
         headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/api/trees/{handle}/stream")
+async def api_tree_stream(handle: str, request: Request) -> StreamingResponse:
+    """Server-Sent Events stream for real-time ornament drops on a live 3D tree."""
+    clean = parse_handle(handle)
+    if not clean:
+        return StreamingResponse(
+            iter([b'event: error\ndata: {"error":"Tree not found"}\n\n']),
+            status_code=404,
+            media_type="text/event-stream",
+        )
+
+    queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=32)
+    _STREAM_SUBSCRIBERS[clean].add(queue)
+
+    async def event_gen():
+        try:
+            yield f"event: ready\ndata: {json.dumps({'handle': clean})}\n\n"
+            # Keep serverless stream bounded (~25s) so client EventSource cleanly reconnects
+            deadline = time.monotonic() + 25.0
+            while time.monotonic() < deadline:
+                if await request.is_disconnected():
+                    break
+                try:
+                    evt = await asyncio.wait_for(queue.get(), timeout=5.0)
+                    yield f"event: {evt['type']}\ndata: {json.dumps(evt)}\n\n"
+                except TimeoutError:
+                    yield ": keepalive\n\n"
+        finally:
+            _STREAM_SUBSCRIBERS[clean].discard(queue)
+            if not _STREAM_SUBSCRIBERS[clean]:
+                _STREAM_SUBSCRIBERS.pop(clean, None)
+
+    return StreamingResponse(
+        event_gen(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
     )
 
 
@@ -495,6 +589,7 @@ async def api_messages_post(handle: str, request: Request) -> JSONResponse:
         "readAt": None,
         "createdAt": saved["createdAt"],
     }
+    _broadcast_ornament_drop(clean, public_ornament)
     return JSONResponse(
         {
             "ok": True,

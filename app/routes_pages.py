@@ -43,10 +43,10 @@ def _common_bootstrap(
 ) -> dict[str, Any]:
     return {
         "mode": mode,
-        "initialHandle": handle,
-        "initialPublicTree": public_tree,
+        "handle": handle,
+        "publicTree": public_tree,
         "themes": TREE_THEMES,
-        "ornaments": ORNAMENT_TYPES,
+        "ornamentTypes": ORNAMENT_TYPES,
         "ornamentColors": ORNAMENT_COLORS,
         "ownerPrompts": OWNER_PROMPT_PRESETS,
         "visitorPrompts": VISITOR_IDEA_PROMPTS,
@@ -58,18 +58,20 @@ def _common_bootstrap(
 @router.get("/", response_class=HTMLResponse)
 async def home_page(request: Request) -> HTMLResponse:
     origin = get_site_origin()
-    bootstrap = _common_bootstrap("owner")
+    bootstrap = _common_bootstrap("studio")
     return templates.TemplateResponse(
         request,
         "experience.html",
         {
             "title": "Hoho.xo — 3D ASCII Christmas Tree & Anonymous Holiday Letters",
-            "description": "Plant a luminous 3D ASCII Christmas tree. Share one QR or bio link. Friends send anonymous notes that hang as ornaments.",
+            "description": "Plant your 3D ASCII holiday tree. Share one QR or bio link. Unfold secret letters on Christmas.",
             "canonical_url": origin,
             "og_image": f"{origin}/opengraph-image",
             "noindex": False,
             "google_verification": os.environ.get("NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION", ""),
-            "mode": "owner",
+            "mode": "studio",
+            "handle": "",
+            "public_tree": None,
             "bootstrap_json": json.dumps(bootstrap).replace("</", "<\\/"),
             "default_config": default_tree_config(""),
             "themes_list": list(TREE_THEMES.values()),
@@ -109,6 +111,8 @@ async def visitor_tree_page(handle: str, request: Request) -> HTMLResponse:
             "noindex": True,
             "google_verification": "",
             "mode": "visitor",
+            "handle": clean,
+            "public_tree": public_tree,
             "bootstrap_json": json.dumps(bootstrap).replace("</", "<\\/"),
             "default_config": public_tree["config"],
             "themes_list": list(TREE_THEMES.values()),

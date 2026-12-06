@@ -200,10 +200,71 @@ def test_google_oauth_binding_hijack_prevention_and_recovery(isolated_env: Path)
     )
 
 
-def test_self_hosted_cc0_audio_and_fonts_exist():
+def test_self_hosted_cc0_audio_fonts_and_mit_svgs_exist():
+    from app.config import ORNAMENT_TYPES
+
     for f in ("drop.wav", "open.wav", "qr.wav"):
         p = Path("public/audio") / f
         assert p.exists()
         assert 44 < os.path.getsize(p) < 25 * 1024
     for f in ("figtree-400.woff2", "instrument-serif-400.woff2", "jetbrains-mono-600.woff2"):
         assert (Path("public/fonts") / f).exists()
+
+    client = TestClient(app)
+    assert len(ORNAMENT_TYPES) == 16
+    for orn in ORNAMENT_TYPES:
+        svg_url = orn["svg"]
+        assert svg_url.startswith("/assets/ornaments/")
+        res = client.get(svg_url)
+        assert res.status_code == 200
+        assert "<svg" in res.text
+
+
+def test_christmas_day_server_seal_and_sse_route(isolated_env, monkeypatch):
+    from datetime import UTC, datetime
+
+    import app.routes_api as routes_api
+
+    client = TestClient(app)
+    reg = client.post(
+        "/api/trees",
+        json={
+            "mode": "register",
+            "handle": "seal_2026",
+            "password": "SecretPassword123",
+            "config": {"displayName": "Seal Tree", "christmasLock": True},
+        },
+    )
+    assert reg.status_code == 201
+
+    send = client.post(
+        "/api/trees/seal_2026/messages",
+        json={"body": "Do not peek until Christmas Day!", "ornamentType": 2},
+    )
+    assert send.status_code == 201
+
+    # Simulate Dec 10 -> server MUST redact body when christmasLock=True
+    monkeypatch.setattr(
+        routes_api,
+        "_christmas_unlock_iso",
+        lambda now=None: (True, "2026-12-25T00:00:00Z"),
+    )
+    mail_sealed = client.get("/api/trees/seal_2026/mail").json()
+    assert mail_sealed["sealed"] is True
+    assert mail_sealed["messages"][0]["body"] == ""
+    assert mail_sealed["messages"][0]["sealed"] is True
+
+    # Simulate Dec 25 -> server unlocks body automatically
+    monkeypatch.setattr(
+        routes_api,
+        "_christmas_unlock_iso",
+        lambda now=None: (False, None),
+    )
+    mail_open = client.get("/api/trees/seal_2026/mail").json()
+    assert mail_open["sealed"] is False
+    assert mail_open["messages"][0]["body"] == "Do not peek until Christmas Day!"
+
+    # Invalid handle on SSE stream returns 404
+    bad_sse = client.get("/api/trees/!!bad!!/stream")
+    assert bad_sse.status_code == 404
+    assert datetime.now(UTC).year >= 2025

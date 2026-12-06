@@ -30,6 +30,12 @@ All runtime audio is 100% self-hosted (`default-src 'self'`) or synthesized clie
 
 ---
 
+## 2.5 Illustrated Holiday Ornament SVGs (`public/assets/ornaments/`)
+
+16 color vector holiday ornaments (`ornament-{red,gold,green,blue,purple}.svg`, `christmas-star.svg`, `candy-cane.svg`, `jingle-bell.svg`, `gift-box.svg`, `snowflake.svg`, `red-stocking.svg`, `wreath.svg`, `snow-globe.svg`, `snowman.svg`, `gingerbread-man.svg`, `christmas-lights.svg`) downloaded locally from [`kangchainx/github-christmas-kit`](https://github.com/kangchainx/github-christmas-kit) (**MIT License**), served strictly under `default-src 'self'`.
+
+---
+
 ## 3. Runtime & Build Software Packages (`pyproject.toml`)
 
 All Python dependencies in `pyproject.toml` are permissively licensed:
@@ -45,3 +51,4 @@ All Python dependencies in `pyproject.toml` are permissively licensed:
 
 - `https://github.com/dwcminh/ascii-art` (Custom non-commercial license) — Inspected during Phase A research (`docs/research/sources.md` #1) and marked **`skip`** under our license gate; zero code, shaders, or artwork were copied or adapted.
 - `https://github.com/humanbydefinition/textmode.js` (MIT) & `https://webgl2fundamentals.org` (BSD-3-Clause) — Architectural reference for standard WebGL2 `gl.drawArraysInstanced` glyph-atlas rendering; Hoho.xo's renderer in `public/js/tree-renderer.js` is written from scratch in zero-dependency vanilla JavaScript.
+- `https://github.com/wangxj26/starlit-christmas-tree` (Apache-2.0), `https://github.com/egorshest/webgl-ascii-hero` (MIT), `https://github.com/andrico1234/codrops-ascii-ogl` (MIT), and `https://github.com/dsjsunu-labs/wish-tree` (MIT) — Architectural inspiration for particle Nebula scatter/reassemble transitions, CRT Phosphor/Dim shader modes, and interactive star-topper fireworks.
