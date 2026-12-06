@@ -93,7 +93,7 @@ def write_brand_svgs() -> None:
     <circle cx="50" cy="90" r="4" fill="#FAF5EB"/>
   </g>
   <text x="122" y="66" fill="#F6F2E9" font-family="Georgia, 'Times New Roman', serif" font-size="44" font-weight="700" letter-spacing="0.5">Hoho.xo</text>
-  <text x="124" y="92" fill="#B2B7C4" font-family="ui-monospace, Consolas, monospace" font-size="13" letter-spacing="1.4">3D ASCII HOLIDAY TREE &amp; SECRET LETTERS</text>
+  <text x="124" y="92" fill="#B2B7C4" font-family="ui-monospace, Consolas, monospace" font-size="13" letter-spacing="1.4">PIXEL HOLIDAY TREE &amp; SECRET LETTERS</text>
 </svg>
 """,
         encoding="utf-8",
@@ -225,7 +225,7 @@ def main() -> None:
     qr_img.save(ASSETS / "qr-example.png", format="PNG", optimize=True)
 
     # 4K vertical promo poster
-    _render_card(ASSETS / "promo" / "poster-4k.png", 2160, 3840, "3D ASCII Holiday Tree · Secret Letters · 4K")
+    _render_card(ASSETS / "promo" / "poster-4k.png", 2160, 3840, "Pixel Holiday Tree · Secret Letters · 4K")
 
     # Ko-fi / GitHub 512x512 square avatar PNG
     av = Image.new("RGB", (512, 512), NIGHT)
@@ -242,7 +242,7 @@ def main() -> None:
     _draw_ascii_tree(cov_draw, 250, 74, 240, 16)
     _draw_ascii_tree(cov_draw, 1350, 74, 240, 16)
     cov_draw.text((800, 116), "HOHO.XO · CHRISTMAS 2026", fill=GOLD, font=_font(24, mono=True), anchor="mm")
-    cov_draw.text((800, 192), "Plant your 3D ASCII holiday tree", fill=TEXT, font=_font(56), anchor="mm")
+    cov_draw.text((800, 192), "Happy Holidays!", fill=TEXT, font=_font(56), anchor="mm")
     cov_draw.text(
         (800, 268),
         "Share one QR or bio link · Unfold secret letters on Christmas",

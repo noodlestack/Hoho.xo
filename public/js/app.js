@@ -1145,7 +1145,7 @@
       $("btn-native-share").addEventListener("click", async () => {
         const shareUrl = currentShareUrl();
         const title = `${state.config.displayName || `@${state.handle}`}'s Holiday Tree`;
-        const text = state.config.prompt || "Hang an anonymous ornament & secret holiday letter on my 3D ASCII tree!";
+        const text = state.config.prompt || "Hang an anonymous ornament & secret holiday letter on my holiday tree!";
         if (navigator.share) {
           try {
             await navigator.share({ title, text, url: shareUrl });
@@ -1495,7 +1495,7 @@
     if ($("set-invite-code-val")) $("set-invite-code-val").textContent = c.inviteCode || "Click Rotate code";
 
     const shareUrl = currentShareUrl();
-    const shareText = `${c.prompt || "Hang a secret holiday letter on my 3D ASCII tree!"} — ${shareUrl}`;
+    const shareText = `${c.prompt || "Hang a secret holiday letter on my holiday tree!"} — ${shareUrl}`;
     if ($("share-x-link")) $("share-x-link").href = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
     if ($("share-wa-link")) $("share-wa-link").href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
     if ($("share-fb-link")) $("share-fb-link").href = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;

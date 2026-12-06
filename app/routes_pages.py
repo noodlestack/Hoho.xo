@@ -74,8 +74,8 @@ async def home_page(request: Request) -> HTMLResponse:
         request,
         "experience.html",
         {
-            "title": "Hoho.xo — 3D ASCII Christmas Tree & Anonymous Holiday Letters",
-            "description": "Plant your 3D ASCII holiday tree. Share one QR or bio link. Unfold secret letters on Christmas.",
+            "title": "Hoho.xo",
+            "description": "Plant your pixel holiday tree. Share one QR or bio link. Unfold secret letters on Christmas.",
             "canonical_url": origin,
             "og_image": f"{origin}/opengraph-image",
             "noindex": False,
