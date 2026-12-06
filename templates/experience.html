@@ -31,25 +31,28 @@
 
         <div class="shader-tabs" role="group" aria-label="Visual shader mode">
           <button type="button" class="shader-tab" data-shader="ascii" aria-pressed="true" title="Lit 3D ASCII">ASCII</button>
+          <button type="button" class="shader-tab" data-shader="bayer" aria-pressed="false" title="4x4 Bayer Ordered Dither">Bayer</button>
           <button type="button" class="shader-tab" data-shader="phosphor" aria-pressed="false" title="CRT Phosphor Scanlines">CRT</button>
-          <button type="button" class="shader-tab" data-shader="nebula" aria-pressed="false" title="Scatter into 3D Starlight Nebula">Nebula</button>
+          <button type="button" class="shader-tab" data-shader="nebula" aria-pressed="false" title="3D Starlight Nebula">Nebula</button>
           <button type="button" class="shader-tab" data-shader="dim" aria-pressed="false" title="Dim foliage so ornaments glow">Dim</button>
         </div>
       </div>
 
       <div class="stage-header-right">
         <button type="button" id="btn-music-toggle" class="pill-btn" aria-label="Play holiday carols">
-          <span id="music-icon" aria-hidden="true">♪</span>
+          <svg id="music-svg" class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
           <span id="music-label" class="hide-xs">Carols</span>
         </button>
-        <button type="button" id="btn-fire-toggle" class="pill-btn is-icon" aria-label="Toggle cozy fireplace crackle" title="Fireplace Crackle">
-          <span aria-hidden="true">🔥</span>
+        <button type="button" id="btn-fire-toggle" class="pill-btn is-icon" aria-label="Toggle fireplace crackle" title="Fireplace hearth">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12c2-2.96 0-7-1-8 0 3.038-1.773 4.741-3 6-1.226 1.26-2 3.24-2 5a6 6 0 1 0 12 0c0-1.532-1.056-3.94-2-5-1.786 3-2.791 3-4 2z"/></svg>
         </button>
-        <button type="button" id="btn-playlist-open" class="pill-btn is-icon" aria-label="Open playlist">☰</button>
+        <button type="button" id="btn-playlist-open" class="pill-btn is-icon" aria-label="Open playlist" title="Playlist">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="14" y2="17"/></svg>
+        </button>
         {% if mode == "visitor" %}
-        <a href="/" class="pill-btn is-gold">Plant yours ✦</a>
+        <a href="/" class="pill-btn is-gold">Plant yours</a>
         {% else %}
-        <button type="button" id="btn-landing-login" class="pill-btn">Log In</button>
+        <button type="button" id="btn-landing-login" class="pill-btn">Log in</button>
         <a id="btn-visitor-preview" href="/" target="_blank" rel="noopener noreferrer" class="pill-btn" hidden>Visitor ↗</a>
         <button type="button" id="btn-mail-open" class="pill-btn is-gold" hidden>
           Mail (<span id="mail-count-badge">0</span>)
@@ -62,21 +65,23 @@
       <canvas id="tree-canvas" class="tree-canvas"></canvas>
       <div id="stage-toast" class="toast-banner" role="status" aria-live="polite" hidden></div>
 
-      <!-- Floating Cinematic Landing Hero (only visible on unauthenticated /) -->
+      <!-- Floating Editorial Landing Hero (only visible on unauthenticated /) -->
       {% if mode == "studio" %}
       <div id="landing-hero" class="landing-hero">
         <div class="landing-hero-copy">
-          <p class="eyebrow">✦ 3D ASCII Holiday Tree &amp; Secret Letters</p>
-          <h1 class="landing-title">Plant your 3D ASCII holiday tree.</h1>
-          <p class="landing-sub">Share one QR or bio link. Friends hang ornaments in real time — unfold secret letters on Christmas.</p>
+          <p class="eyebrow">3D ASCII holiday tree &amp; secret letters</p>
+          <h1 class="landing-title">Plant your 3D ASCII holiday tree</h1>
+          <p class="landing-sub">Share one QR or bio link. Friends hang ornaments in real time and you unfold secret letters on Christmas.</p>
           <div class="landing-actions">
-            <button type="button" id="btn-hero-plant" class="btn btn-primary btn-hero">Plant Your Tree →</button>
-            <button type="button" id="btn-hero-demo" class="btn btn-ghost btn-hero-sec">Unwrap a Demo Letter ✦</button>
+            <button type="button" id="btn-hero-plant" class="btn btn-primary btn-hero">Plant your tree</button>
+            <button type="button" id="btn-hero-demo" class="btn btn-ghost btn-hero-sec">Unwrap a demo letter</button>
           </div>
-          <p class="landing-hint">Drag to spin · Tap the golden star for fireworks · Click any ornament on the tree</p>
+          <p class="landing-hint">Drag to orbit · Tap the star for rockets · Click any ornament</p>
         </div>
         <div class="landing-footer-links">
-          <span>made by <strong>noodlestack</strong></span>
+          <span>noodlestack</span>
+          <span>·</span>
+          <a href="/architecture">Architecture</a>
           <span>·</span>
           <button type="button" class="link-btn" id="btn-landing-support">Support</button>
           <span>·</span>
@@ -89,15 +94,19 @@
     </div>
 
     <footer class="stage-footer">
-      <div class="zoom-bar" role="group" aria-label="Zoom controls">
-        <button type="button" id="btn-zoom-out" class="zoom-btn" aria-label="Zoom out">−</button>
-        <span id="zoom-pct" class="zoom-pct">100%</span>
-        <button type="button" id="btn-zoom-in" class="zoom-btn" aria-label="Zoom in">+</button>
-        <button type="button" id="btn-zoom-reset" class="zoom-btn" aria-label="Reset camera">↺</button>
+      <div class="stage-footer-left">
+        <div class="zoom-bar" role="group" aria-label="Zoom controls">
+          <button type="button" id="btn-zoom-out" class="zoom-btn" aria-label="Zoom out">−</button>
+          <span id="zoom-pct" class="zoom-pct">100%</span>
+          <button type="button" id="btn-zoom-in" class="zoom-btn" aria-label="Zoom in">+</button>
+          <button type="button" id="btn-zoom-reset" class="zoom-btn" aria-label="Reset camera">↺</button>
+        </div>
+        <span id="telemetry-pill" class="telemetry-pill" aria-hidden="true">60 fps · 4600 glyphs</span>
       </div>
       <button type="button" id="btn-stage-qr" class="pill-btn">Tap tree for QR</button>
       <div class="stage-footer-right">
-        <button type="button" id="btn-fireworks" class="pill-btn" title="Launch ASCII Fireworks">✦ Fireworks</button>
+        <button type="button" id="btn-explode" class="pill-btn" title="Burst and reassemble tree">Explode</button>
+        <button type="button" id="btn-fireworks" class="pill-btn" title="Launch rocket fireworks">Fireworks</button>
       </div>
     </footer>
   </section>
@@ -178,9 +187,10 @@
           <p class="section-label">Theme Palette</p>
           <div class="theme-grid" id="theme-grid"></div>
 
-          <p class="section-label">Visual Shader Mode</p>
+          <p class="section-label">Visual shader mode</p>
           <div class="pill-grid" id="studio-shader-grid">
             <button type="button" class="mini-pill" data-shader="ascii" aria-pressed="true">Lit ASCII</button>
+            <button type="button" class="mini-pill" data-shader="bayer" aria-pressed="false">Bayer Dither</button>
             <button type="button" class="mini-pill" data-shader="phosphor" aria-pressed="false">CRT Phosphor</button>
             <button type="button" class="mini-pill" data-shader="nebula" aria-pressed="false">Nebula Burst</button>
             <button type="button" class="mini-pill" data-shader="dim" aria-pressed="false">Cozy Dim</button>
@@ -300,8 +310,9 @@
       {% endif %}
 
       <footer class="panel-footer">
-        <span>made by <strong>noodlestack</strong> · Hoho.xo</span>
+        <span>noodlestack · Hoho.xo</span>
         <div class="panel-footer-links">
+          <a href="/architecture">Architecture</a>
           <button type="button" class="link-btn" id="btn-support-open">Support</button>
           <a href="/privacy">Privacy</a>
           <a href="/terms">Terms</a>
@@ -392,8 +403,9 @@
       <p class="env-hint" id="env-hint">Tap the wax seal to unfold this letter</p>
     </div>
 
-    <!-- Step 2: Unfolded Cream Stationery Card -->
+    <!-- Step 2: Unfolded Cream Gift-Tag Stationery Card (with brass eyelet grommet) -->
     <article class="letter-paper" id="letter-paper" hidden>
+      <div class="letter-eyelet" aria-hidden="true"></div>
       <div class="letter-ornament-badge">
         <img id="letter-ornament-img" src="/assets/ornaments/ornament-red.svg" alt="" width="34" height="34" />
       </div>
@@ -442,7 +454,7 @@
       <button type="button" class="seg-tab" data-audio-mode="musicbox" aria-selected="false">Music Box</button>
     </div>
     <label class="toggle-row">
-      <span>🔥 Cozy Fireplace Crackle (ambient hearth)</span>
+      <span>Fireplace crackle (ambient hearth)</span>
       <input type="checkbox" id="opt-fireplace" />
     </label>
     <div id="playlist-tracks" class="track-list"></div>

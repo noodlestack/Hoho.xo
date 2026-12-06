@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+  .arch-wrap {
+    --paper: oklch(0.14 0.015 260);
+    --rule: oklch(0.24 0.015 260);
+    --ink: oklch(0.95 0.01 85);
+    --muted: oklch(0.72 0.015 255);
+    --tile-bg: oklch(0.19 0.018 260);
+    --accent: oklch(0.82 0.13 85);
+    --edge: oklch(0.55 0.02 255);
+    --veil: oklch(0.14 0.015 260 / 0.85);
+    min-height: 100dvh;
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(to right, var(--rule) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--rule) 1px, transparent 1px);
+    background-size: 24px 24px;
+    color: var(--ink);
+    padding: 32px 24px 64px;
+  }
+  .arch-wrap[data-theme="light"] {
+    --paper: oklch(0.98 0.008 85);
+    --rule: oklch(0.91 0.01 85);
+    --ink: oklch(0.18 0.015 260);
+    --muted: oklch(0.45 0.015 260);
+    --tile-bg: oklch(1 0 0);
+    --accent: oklch(0.62 0.14 75);
+    --edge: oklch(0.62 0.02 260);
+    --veil: oklch(0.98 0.008 85 / 0.86);
+  }
+  .arch-inner { max-width: 1040px; margin: 0 auto; }
+  .arch-top {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 16px; margin-bottom: 24px;
+  }
+  .arch-title { margin: 4px 0 0; font-family: var(--font-display); font-size: 2.2rem; font-weight: 400; }
+  .arch-sub { margin: 4px 0 0; font-size: 0.9rem; color: var(--muted); }
+  .arch-actions { display: flex; align-items: center; gap: 8px; }
+  .arch-btn {
+    height: 36px; padding: 0 14px; border-radius: 999px;
+    border: 1px solid var(--rule); background: var(--tile-bg); color: var(--ink);
+    font-size: 0.78rem; font-weight: 500; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  }
+  .arch-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Collision-free 1000px stack-diagram coordinate stage */
+  .arch-scroller {
+    overflow-x: auto; border: 1px solid var(--rule); border-radius: 16px;
+    background: var(--veil); padding: 16px;
+  }
+  .arch-canvas { position: relative; width: 1000px; height: 470px; margin: 0 auto; }
+  .arch-group {
+    position: absolute; border: 1px dashed var(--rule); border-radius: 14px;
+    background: oklch(0.5 0.01 260 / 0.04);
+  }
+  .arch-group-label {
+    position: absolute; top: 10px; left: 14px;
+    font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted);
+  }
+  .arch-edges { position: absolute; inset: 0; pointer-events: none; }
+  .arch-edge {
+    fill: none; stroke: var(--edge); stroke-width: 1.5;
+    transition: stroke 160ms, stroke-width 160ms, opacity 160ms;
+  }
+  .arch-edge.is-active { stroke: var(--accent); stroke-width: 2.2; }
+  .arch-edge-label {
+    font-family: var(--font-mono); font-size: 10px; fill: var(--muted);
+    paint-order: stroke; stroke: var(--paper); stroke-width: 5px; stroke-linejoin: round;
+  }
+  .arch-node {
+    position: absolute; width: 132px; height: 100px;
+    display: flex; flex-direction: column; align-items: center;
+    background: transparent; border: 0; padding: 0; cursor: pointer; color: var(--ink);
+  }
+  .arch-tile {
+    width: 60px; height: 60px; border-radius: 14px;
+    border: 1px solid var(--rule); background: var(--tile-bg);
+    display: grid; place-items: center;
+    transition: border-color 160ms, transform 160ms;
+  }
+  .arch-node:hover .arch-tile, .arch-node[aria-pressed="true"] .arch-tile {
+    border-color: var(--accent); transform: translateY(-2px);
+  }
+  .arch-node-name { margin-top: 8px; font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
+  .arch-node-role { font-family: var(--font-mono); font-size: 0.65rem; color: var(--muted); white-space: nowrap; }
+
+  .arch-inspector {
+    margin-top: 20px; padding: 18px 20px; border-radius: 16px;
+    border: 1px solid var(--rule); background: var(--tile-bg);
+    display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start;
+  }
+  .arch-inspector h2 { margin: 0 0 6px; font-size: 1rem; font-weight: 600; }
+  .arch-inspector p { margin: 0; font-size: 0.86rem; line-height: 1.6; color: var(--muted); }
+  .arch-inspector code {
+    font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent);
+    padding: 3px 8px; border-radius: 6px; border: 1px solid var(--rule);
+  }
+</style>
+
+<div class="arch-wrap" id="arch-wrap" data-theme="dark">
+  <div class="arch-inner">
+    <div class="arch-top">
+      <div>
+        <a href="/" class="arch-btn">← Back to Hoho.xo</a>
+        <h1 class="arch-title">How Hoho.xo works</h1>
+        <p class="arch-sub">Zero-framework frontend over Python 3.12 FastAPI, WebGL2 PixelFX, SSE live drops, and strict privacy boundaries. Click any node to inspect.</p>
+      </div>
+      <div class="arch-actions">
+        <button type="button" id="btn-arch-theme" class="arch-btn">Toggle light/dark</button>
+        <a href="https://github.com/noodlestack/Hoho.xo" target="_blank" rel="noopener noreferrer" class="arch-btn">GitHub ↗</a>
+      </div>
+    </div>
+
+    <div class="arch-scroller">
+      <div class="arch-canvas">
+        <!-- Group Containers (24px padded beyond outer 132px nodes) -->
+        <div class="arch-group" style="left: 16px; top: 16px; width: 284px; height: 438px;">
+          <span class="arch-group-label">Browser · Zero-Build Vanilla ESM</span>
+        </div>
+        <div class="arch-group" style="left: 332px; top: 16px; width: 320px; height: 438px;">
+          <span class="arch-group-label">Vercel · Python 3.12 FastAPI + Jinja2</span>
+        </div>
+        <div class="arch-group" style="left: 684px; top: 16px; width: 300px; height: 438px;">
+          <span class="arch-group-label">Data, Auth &amp; Media</span>
+        </div>
+
+        <!-- Synchronized SVG Edge Layer (context-stroke arrowheads) -->
+        <svg class="arch-edges" viewBox="0 0 1000 470">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="context-stroke" />
+            </marker>
+          </defs>
+          <!-- WebGL2 -> FastAPI -->
+          <path class="arch-edge" data-from="webgl" data-to="fastapi" d="M 192 106 L 456 106" marker-end="url(#arrow)" />
+          <text class="arch-edge-label" x="324" y="99" text-anchor="middle">REST + JSON</text>
+          <!-- Audio -> FastAPI -->
+          <path class="arch-edge" data-from="audio" data-to="sse" d="M 192 252 L 456 252" marker-end="url(#arrow)" />
+          <text class="arch-edge-label" x="324" y="245" text-anchor="middle">EventSource SSE</text>
+          <!-- Assets -> WebGL2 -->
+          <path class="arch-edge" data-from="assets" data-to="webgl" d="M 158 340 L 158 180" marker-end="url(#arrow)" />
+          <!-- FastAPI -> Privacy -->
+          <path class="arch-edge" data-from="fastapi" data-to="security" d="M 492 176 L 492 340" marker-end="url(#arrow)" />
+          <!-- FastAPI -> Redis -->
+          <path class="arch-edge" data-from="fastapi" data-to="redis" d="M 526 106 L 798 106" marker-end="url(#arrow)" />
+          <text class="arch-edge-label" x="662" y="99" text-anchor="middle">hoho:v2:*</text>
+          <!-- SSE -> Redis -->
+          <path class="arch-edge" data-from="sse" data-to="redis" d="M 526 244 C 660 244, 660 120, 798 120" marker-end="url(#arrow)" />
+          <!-- FastAPI -> Pillow OG/QR -->
+          <path class="arch-edge" data-from="fastapi" data-to="og" d="M 526 126 C 655 126, 655 252, 798 252" marker-end="url(#arrow)" />
+          <text class="arch-edge-label" x="662" y="245" text-anchor="middle">PNG + Matrix</text>
+          <!-- Security -> OAuth -->
+          <path class="arch-edge" data-from="security" data-to="oauth" d="M 526 376 L 798 376" marker-end="url(#arrow)" />
+          <text class="arch-edge-label" x="662" y="369" text-anchor="middle">PKCE + HMAC</text>
+        </svg>
+
+        <!-- Nodes (132x100 geometry: centerX - 66, topY) -->
+        <button type="button" class="arch-node" data-node="webgl" aria-pressed="true" style="left: 92px; top: 76px;">
+          <span class="arch-tile">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          </span>
+          <span class="arch-node-name">WebGL2 + PixelFX</span>
+          <span class="arch-node-role">tree-renderer.js</span>
+        </button>
+
+        <button type="button" class="arch-node" data-node="audio" aria-pressed="false" style="left: 92px; top: 222px;">
+          <span class="arch-tile">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          </span>
+          <span class="arch-node-name">Audio &amp; Hearth</span>
+          <span class="arch-node-role">audio-engine.js</span>
+        </button>
+
+        <button type="button" class="arch-node" data-node="assets" aria-pressed="false" style="left: 92px; top: 346px;">
+          <span class="arch-tile">
+            <img src="/assets/ornaments/ornament-red.svg" alt="MIT Ornament" width="30" height="30" />
+          </span>
+          <span class="arch-node-name">16 MIT SVGs</span>
+          <span class="arch-node-role">public/assets/</span>
+        </button>
+
+        <button type="button" class="arch-node" data-node="fastapi" aria-pressed="false" style="left: 426px; top: 76px;">
+          <span class="arch-tile">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </span>
+          <span class="arch-node-name">FastAPI + Jinja2</span>
+          <span class="arch-node-role">app/main.py</span>
+        </button>
+
+        <button type="button" class="arch-node" data-node="sse" aria-pressed="false" style="left: 426px; top: 222px;">
+          <span class="arch-tile">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
+          </span>
+          <span class="arch-node-name">SSE Live Drops</span>
+          <span class="arch-node-role">/stream</span>
+        </button>
+
+        <button type="button" class="arch-node" data-node="security" aria-pressed="false" style="left: 426px; top: 346px;">
+          <span class="arch-tile">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </span>
+          <span class="arch-node-name">Privacy &amp; Lock</span>
+          <span class="arch-node-role">app/security.py</span>
+        </button>
+
+        <button type="button" class="arch-node" data-node="redis" aria-pressed="false" style="left: 768px; top: 76px;">
+          <span class="arch-tile">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          </span>
+          <span class="arch-node-name">Upstash Redis</span>
+          <span class="arch-node-role">app/store.py</span>
+        </button>
+
+        <button type="button" class="arch-node" data-node="og" aria-pressed="false" style="left: 768px; top: 222px;">
+          <span class="arch-tile">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          </span>
+          <span class="arch-node-name">Pillow OG &amp; QR</span>
+          <span class="arch-node-role">app/og_and_qr.py</span>
+        </button>
+
+        <button type="button" class="arch-node" data-node="oauth" aria-pressed="false" style="left: 768px; top: 346px;">
+          <span class="arch-tile">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </span>
+          <span class="arch-node-name">Google PKCE</span>
+          <span class="arch-node-role">app/oauth.py</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="arch-inspector" id="arch-inspector">
+      <div>
+        <h2 id="insp-title">WebGL2 + PixelFX Renderer</h2>
+        <p id="insp-desc">Instanced WebGL2 glyph-atlas conifer in a grounded arctic night world (moon, aurora, pine ridge, snow hill) with 4×4 Bayer ordered dithering, CRT warm-up/refresh scanlines, Nebula scatter, Explode burst, and Tree-to-QR radial morphing.</p>
+      </div>
+      <code id="insp-file">public/js/tree-renderer.js</code>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const INFO = {
+    webgl: {
+      title: "WebGL2 + PixelFX Renderer",
+      file: "public/js/tree-renderer.js",
+      desc: "Instanced WebGL2 glyph-atlas conifer in a grounded arctic night world (moon, aurora, pine ridge, snow hill) with 4×4 Bayer ordered dithering, CRT warm-up/refresh scanlines, Nebula scatter, Explode burst, and Tree-to-QR radial morphing.",
+    },
+    audio: {
+      title: "Web Audio Hall Reverb & Hearth",
+      file: "public/js/audio-engine.js",
+      desc: "Self-hosted CC0 WAV UI cues, 10 public-domain holiday carols routed through a synthesized stereo concert-hall ConvolverNode reverb, toggleable procedural fireplace crackle, and real-time audio energy pulsing the fairy lights.",
+    },
+    assets: {
+      title: "16 Self-Hosted MIT SVG Ornaments & OFL Fonts",
+      file: "public/assets/ornaments/*.svg",
+      desc: "Zero external runtime CDN requests under strict default-src 'self' CSP. All 16 color vector holiday ornaments (MIT) and 7 Fontsource WOFF2 subsets (SIL OFL 1.1) are bundled locally.",
+    },
+    fastapi: {
+      title: "Python 3.12 FastAPI + Jinja2",
+      file: "app/main.py · app/routes_api.py",
+      desc: "Server-rendered Jinja2 pages and typed REST endpoints running natively on Vercel's Python 3.12 FastAPI runtime with strict CSP, HSTS, X-Frame-Options: DENY, and same-origin checks.",
+    },
+    sse: {
+      title: "Real-Time SSE Ornament Drops",
+      file: "GET /api/trees/{handle}/stream",
+      desc: "Server-Sent Events fan-out pushes newly hung public ornament stubs to connected clients in real time, triggering sky-drop physics and rocket-trail fireworks on the live 3D tree.",
+    },
+    security: {
+      title: "Privacy Boundary & Christmas Day Seal",
+      file: "app/security.py · app/moderation.py",
+      desc: "Node-compatible scrypt passwords, HttpOnly __Host- cookies, fail-closed salted-IP rate limiting, strict public ornament sanitization (never exposing letter text or read state), and server-enforced Dec 25 Christmas Day lock.",
+    },
+    redis: {
+      title: "Upstash Redis KV Store",
+      file: "app/store.py",
+      desc: "Durable Upstash REST persistence using the hoho:v2:* schema with atomic per-message keys and a local JSON file-store fallback for zero-config development and pytest isolation.",
+    },
+    og: {
+      title: "Dynamic Pillow OG Cards & QR Matrix",
+      file: "app/og_and_qr.py",
+      desc: "Server-side ECC-M QR matrix generator (/api/qr) and Pillow 1200×630 dark editorial Open Graph PNG generator (/opengraph-image, /t/{handle}/opengraph-image).",
+    },
+    oauth: {
+      title: "Zero-PII Google PKCE Recovery",
+      file: "app/oauth.py",
+      desc: "Stateless S256 PKCE Google OAuth that immediately hashes the subject ID via HMAC-SHA256 and discards email, name, and avatar — supporting cross-device recovery, owner-verified linking, and 1-click Disconnect.",
+    },
+  };
+
+  const wrap = document.getElementById("arch-wrap");
+  document.getElementById("btn-arch-theme").addEventListener("click", () => {
+    wrap.dataset.theme = wrap.dataset.theme === "dark" ? "light" : "dark";
+  });
+
+  const nodes = document.querySelectorAll(".arch-node");
+  const edges = document.querySelectorAll(".arch-edge");
+  function selectNode(id) {
+    const meta = INFO[id];
+    if (!meta) return;
+    document.getElementById("insp-title").textContent = meta.title;
+    document.getElementById("insp-desc").textContent = meta.desc;
+    document.getElementById("insp-file").textContent = meta.file;
+    nodes.forEach((n) => n.setAttribute("aria-pressed", String(n.dataset.node === id)));
+    edges.forEach((e) => {
+      const hit = e.dataset.from === id || e.dataset.to === id;
+      e.classList.toggle("is-active", hit);
+    });
+  }
+  nodes.forEach((n) => n.addEventListener("click", () => selectNode(n.dataset.node)));
+  selectNode("webgl");
+})();
+</script>
+{% endblock %}

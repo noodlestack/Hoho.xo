@@ -82,6 +82,10 @@
       const zp = $("zoom-pct");
       if (zp) zp.textContent = `${Math.round(z * 100)}%`;
     },
+    onTelemetry(t) {
+      const tp = $("telemetry-pill");
+      if (tp) tp.textContent = `${t.fps} fps · ${t.glyphs} glyphs`;
+    },
     onStageTap() {
       setViewMode(state.viewMode === "qr" ? "front" : "qr");
     },
@@ -223,9 +227,16 @@
   if ($("btn-zoom-in")) $("btn-zoom-in").addEventListener("click", () => renderer.setZoom(renderer.zoom + 0.18));
   if ($("btn-zoom-out")) $("btn-zoom-out").addEventListener("click", () => renderer.setZoom(renderer.zoom - 0.18));
   if ($("btn-zoom-reset")) $("btn-zoom-reset").addEventListener("click", () => renderer.resetCamera());
+  if ($("btn-explode")) {
+    $("btn-explode").addEventListener("click", () => {
+      renderer.triggerExplode();
+      showToast("Tree scattered — reassembling");
+    });
+  }
   if ($("btn-fireworks")) {
     $("btn-fireworks").addEventListener("click", () => {
-      renderer.launchFirework(renderer.cssW * 0.5, renderer.cssH * 0.25, "#F6C867", 48);
+      renderer.launchRocketFirework(renderer.cssW * 0.35, renderer.cssH * 0.24);
+      renderer.launchRocketFirework(renderer.cssW * 0.65, renderer.cssH * 0.2);
       if (window.HohoAudio) window.HohoAudio.playCue("firework");
     });
   }

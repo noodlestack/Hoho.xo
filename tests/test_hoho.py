@@ -268,3 +268,9 @@ def test_christmas_day_server_seal_and_sse_route(isolated_env, monkeypatch):
     bad_sse = client.get("/api/trees/!!bad!!/stream")
     assert bad_sse.status_code == 404
     assert datetime.now(UTC).year >= 2025
+
+    # Interactive stack-diagram architecture page renders cleanly
+    arch = client.get("/architecture")
+    assert arch.status_code == 200
+    assert "How Hoho.xo works" in arch.text
+    assert "WebGL2 + PixelFX" in arch.text

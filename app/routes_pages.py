@@ -123,6 +123,23 @@ async def visitor_tree_page(handle: str, request: Request) -> HTMLResponse:
     )
 
 
+@router.get("/architecture", response_class=HTMLResponse)
+async def architecture_page(request: Request) -> HTMLResponse:
+    origin = get_site_origin()
+    return templates.TemplateResponse(
+        request,
+        "architecture.html",
+        {
+            "title": "Architecture — Hoho.xo",
+            "description": "Interactive system diagram of Hoho.xo: WebGL2 PixelFX, Python 3.12 FastAPI, SSE live ornament drops, privacy boundary, and Upstash Redis.",
+            "canonical_url": f"{origin}/architecture",
+            "og_image": f"{origin}/opengraph-image",
+            "noindex": False,
+            "google_verification": "",
+        },
+    )
+
+
 @router.get("/privacy", response_class=HTMLResponse)
 async def privacy_page(request: Request) -> HTMLResponse:
     origin = get_site_origin()

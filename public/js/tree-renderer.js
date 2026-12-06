@@ -1,12 +1,19 @@
-/* Hoho.xo v2 — Multi-Mode WebGL2 Instanced ASCII Tree, Aurora Sky,
- * Nebula Particle Scatter/Assemble, CRT Phosphor, Cozy Dim Lights,
- * 16 Genuine MIT SVG Holiday Ornaments & Interactive Star Fireworks.
- * Zero external dependencies. Respects prefers-reduced-motion.
+/* Hoho.xo v3 — Grounded Arctic Night World, WebGL2 Instanced ASCII Tree,
+ * PixelFX-Inspired 4x4 Bayer Ordered Dithering & CRT Warm-Up/Refresh Band/RGB Split,
+ * Top-to-Bottom Tree Growth Bloom, 3D Explode Toy, Rocket Fireworks & 16 MIT SVG Ornaments.
+ * Zero external dependencies. Respects prefers-reduced-motion & adaptive device scaling.
  */
 (function () {
   const TREE_HEIGHT = 10;
   const TREE_BASE_RADIUS = 3.72;
   const ATLAS_GLYPHS = "@#%O*+=:-.~|✦";
+  // 4x4 Bayer ordered dithering matrix (normalized via (v + 0.5) / 16)
+  const BAYER_4X4 = [
+    0, 8, 2, 10,
+    12, 4, 14, 6,
+    3, 11, 1, 9,
+    15, 7, 13, 5,
+  ];
 
   function hashStr(s) {
     let h = 2166136261;
@@ -29,12 +36,12 @@
   }
 
   function hexToRgb01(hex) {
-    const clean = (hex || "#F5C451").replace("#", "");
+    const clean = (hex || "#E8BE5A").replace("#", "");
     const n = parseInt(clean.length === 3 ? clean.replace(/(.)/g, "$1$1") : clean, 16);
     return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
   }
 
-  function buildCloud(qrMatrix, seedKey) {
+  function buildCloud(qrMatrix, seedKey, lowPower) {
     const rand = mulberry32(hashStr(seedKey || "hoho"));
     const pts = [];
     const size = qrMatrix && qrMatrix.size ? qrMatrix.size : 25;
@@ -48,9 +55,10 @@
       return grid[row * size + col] === 1;
     };
 
-    const target = 4600;
+    const target = lowPower ? 2900 : 4600;
     const golden = 2.399963229728653;
     let attempts = 0;
+    let lightCount = 0;
     while (pts.length < target && attempts < target * 6) {
       attempts += 1;
       const u = Math.max(0.002, Math.min(0.998, (pts.length + 0.5 + (rand() - 0.5) * 0.55) / target));
@@ -72,17 +80,21 @@
       const normA = (((theta / (Math.PI * 2)) % 1) + 1) % 1;
       const isGarland = radialBias > 0.76 && Math.abs(((normA + hFrac * 3.5) % 1) - 0.5) < 0.052;
       const isLight = !isGarland && radialBias > 0.64 && hFrac > 0.05 && hFrac < 0.95 && rand() < 0.22;
+      if (isLight) lightCount += 1;
 
-      // Precompute nebula scatter vector (inspired by starlit-christmas-tree GPU scatter)
-      const nebR = 4.5 + rand() * 5.5;
+      const nebR = 4.6 + rand() * 5.4;
       const nebPhi = Math.acos(2 * rand() - 1);
       const nebTh = rand() * Math.PI * 2;
+      const expR = 7.5 + rand() * 9.5;
       pts.push({
-        x, y, z, qrX, qrZ,
+        x, y, z, hFrac, qrX, qrZ,
         qrR: Math.min(1, Math.hypot(qrX, qrZ) / 1.42),
         nx: nebR * Math.sin(nebPhi) * Math.cos(nebTh),
         ny: 5.2 + nebR * Math.cos(nebPhi) * 0.85,
         nz: nebR * Math.sin(nebPhi) * Math.sin(nebTh),
+        ex: x * 2.2 + Math.cos(theta) * expR,
+        ey: y + (rand() - 0.4) * expR,
+        ez: z * 2.2 + Math.sin(theta) * expR,
         kind: isGarland ? "garland" : isLight ? "light" : "foliage",
         shade: Math.min(3, Math.floor(rand() * 4)),
         lightIdx: Math.floor(rand() * 4),
@@ -91,18 +103,18 @@
       });
     }
 
-    // Trunk
-    for (let i = 0; i < 160; i += 1) {
+    for (let i = 0; i < 150; i += 1) {
       const th = rand() * Math.PI * 2;
       const rr = 0.24 + rand() * 0.32;
       pts.push({
-        x: Math.cos(th) * rr, y: rand() * 0.85, z: Math.sin(th) * rr,
+        x: Math.cos(th) * rr, y: rand() * 0.85, z: Math.sin(th) * rr, hFrac: 0.02,
         qrX: (rand() * 2 - 1) * 0.2, qrZ: (rand() * 2 - 1) * 0.2, qrR: 0.15,
         nx: Math.cos(th) * 4, ny: 1.5 + rand() * 4, nz: Math.sin(th) * 4,
+        ex: Math.cos(th) * 6, ey: -2 + rand() * 4, ez: Math.sin(th) * 6,
         kind: "trunk", shade: 1, lightIdx: 0, glyphIdx: 11, phase: rand() * 6,
       });
     }
-    return pts;
+    return { pts, lightCount };
   }
 
   function createGlyphAtlasCanvas() {
@@ -238,18 +250,26 @@
       this.opts = opts || {};
       this.themes = this.opts.themes || {};
       this.ornamentTypes = this.opts.ornamentTypes || [];
-      this.ornamentColors = this.opts.ornamentColors || ["#F5C451"];
+      this.ornamentColors = this.opts.ornamentColors || ["#E8BE5A"];
       this.themeId = "fairy";
       this.viewMode = "front";
-      this.shaderMode = "ascii"; // "ascii" | "phosphor" | "nebula" | "dim"
+      this.shaderMode = "ascii"; // "ascii" | "bayer" | "phosphor" | "nebula" | "dim"
       this.showSnow = true;
       this.showGarland = true;
       this.showOrnaments = true;
       this.ornaments = [];
       this.qrMatrix = null;
-      this.cloud = buildCloud(null, "hoho");
 
-      // Preload 16 genuine MIT SVG holiday ornaments
+      this.reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      this.lowPower = Boolean(
+        (window.matchMedia && window.matchMedia("(max-width: 700px), (pointer: coarse)").matches) ||
+        (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+      );
+
+      const built = buildCloud(null, "hoho", this.lowPower);
+      this.cloud = built.pts;
+      this.lightCount = built.lightCount;
+
       this.svgSprites = new Map();
       this.ornamentTypes.forEach((o, idx) => {
         if (!o || !o.svg) return;
@@ -260,10 +280,15 @@
       });
 
       this.rotY = 0;
-      this.tiltX = 0.08;
+      this.tiltX = 0.07;
       this.zoom = 1.0;
       this.morph = 0;
       this.nebula = 0;
+      this.growProgress = this.reducedMotion ? 1 : 0;
+      this.explodeTimer = 0; // >0 when Elevate-North-style Explode animation runs
+      this.crtWarmup = 0;    // PixelFX CRT power-on flash decay (1 -> 0)
+      this.glitchBurst = 0;  // PixelFX RGB-split burst (1 -> 0)
+
       this.dragging = false;
       this.lastX = 0;
       this.lastY = 0;
@@ -271,19 +296,25 @@
       this.mouseY = -999;
       this.hoveredOrnamentId = null;
       this.hitOrnaments = [];
-      this.starHit = { x: 0, y: 0, r: 28 };
+      this.starHit = { x: 0, y: 0, r: 30 };
       this.fireworks = [];
+      this.rockets = [];
       this.dropAnim = null;
 
-      this.snow = Array.from({ length: 110 }, (_, i) => ({
+      // Telemetry FPS tracking
+      this._fpsFrames = 0;
+      this._fpsLast = performance.now();
+      this.fps = 60;
+
+      const snowCount = this.lowPower ? 64 : 110;
+      this.snow = Array.from({ length: snowCount }, (_, i) => ({
         x: ((i * 73) % 1000) / 1000,
         y: ((i * 197) % 1000) / 1000,
-        r: 0.9 + (i % 4) * 0.75,
-        vy: 0.03 + (i % 6) * 0.014,
-        vx: ((i % 7) - 3) * 0.008,
-        alpha: 0.25 + (i % 5) * 0.14,
+        r: 0.85 + (i % 4) * 0.7,
+        vy: 0.026 + (i % 6) * 0.013,
+        vx: ((i % 7) - 3) * 0.007,
+        alpha: 0.22 + (i % 5) * 0.13,
       }));
-      this.reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
       this.webgl = null;
       try {
@@ -304,6 +335,20 @@
         if (!this._running) return;
         const dt = Math.min(0.05, (t - this._lastT) / 1000);
         this._lastT = t;
+        this._fpsFrames += 1;
+        if (t - this._fpsLast >= 500) {
+          this.fps = Math.round((this._fpsFrames * 1000) / (t - this._fpsLast));
+          this._fpsFrames = 0;
+          this._fpsLast = t;
+          if (this.opts.onTelemetry) {
+            this.opts.onTelemetry({
+              fps: this.fps,
+              glyphs: Math.round(this.cloud.length * this.growProgress),
+              lights: this.lightCount,
+              backend: this.backend,
+            });
+          }
+        }
         this._draw(t / 1000, dt);
         requestAnimationFrame(this._loop);
       };
@@ -313,7 +358,7 @@
     _resize() {
       const parent = this.canvas.parentElement;
       const rect = parent ? parent.getBoundingClientRect() : this.canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, this.lowPower ? 1.5 : 2);
       const w = Math.max(300, Math.floor(rect.width));
       const h = Math.max(300, Math.floor(rect.height));
       this.cssW = w;
@@ -372,23 +417,20 @@
         const cx = e.clientX - rect.left;
         const cy = e.clientY - rect.top;
 
-        // 1. Check ornament click
         for (let i = this.hitOrnaments.length - 1; i >= 0; i -= 1) {
           const h = this.hitOrnaments[i];
           if (Math.hypot(cx - h.x, cy - h.y) <= h.r + 8) {
-            this.launchFirework(h.x, h.y, "#F6C867", 18);
+            this.launchFirework(h.x, h.y, "#E8BE5A", 20);
             if (this.opts.onOrnamentClick) this.opts.onOrnamentClick(h.ornament);
             return;
           }
         }
-        // 2. Check golden star topper click -> launch celebratory ASCII firework!
         if (Math.hypot(cx - this.starHit.x, cy - this.starHit.y) <= this.starHit.r + 8) {
-          this.launchFirework(this.starHit.x, this.starHit.y, "#FFE394", 44);
+          this.launchRocketFirework(this.starHit.x, this.starHit.y);
           if (window.HohoAudio) window.HohoAudio.playCue("firework");
           if (this.opts.onStarClick) this.opts.onStarClick();
           return;
         }
-        // 3. Otherwise toggle QR morph
         if (this.opts.onStageTap) this.opts.onStageTap();
       });
       this.canvas.addEventListener("wheel", (e) => {
@@ -397,18 +439,37 @@
       }, { passive: false });
     }
 
-    launchFirework(x, y, color, count = 34) {
+    triggerExplode() {
+      if (this.reducedMotion) return;
+      this.explodeTimer = 2.4;
+      this.glitchBurst = 0.85;
+      this.launchFirework(this.cssW * 0.5, this.cssH * 0.48, "#E8BE5A", 48);
+      if (window.HohoAudio) window.HohoAudio.playCue("firework");
+    }
+
+    launchRocketFirework(targetX, targetY) {
+      const tx = typeof targetX === "number" ? targetX : this.cssW * (0.28 + Math.random() * 0.44);
+      const ty = typeof targetY === "number" ? targetY : this.cssH * (0.16 + Math.random() * 0.24);
+      this.rockets.push({
+        x: tx + (Math.random() - 0.5) * 40,
+        y: this.cssH * 0.9,
+        tx, ty,
+        progress: 0,
+      });
+    }
+
+    launchFirework(x, y, color, count = 36) {
       const glyphs = ["✦", "★", "*", "+", "·", "o"];
-      const palette = [color || "#F6C867", "#7EF0B4", "#F87171", "#93C5FD", "#FFF2C2"];
+      const palette = [color || "#E8BE5A", "#7EF0B4", "#F87171", "#93C5FD", "#FFF2C2"];
       for (let i = 0; i < count; i += 1) {
         const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
-        const spd = 70 + Math.random() * 190;
+        const spd = 75 + Math.random() * 195;
         this.fireworks.push({
           x, y,
           vx: Math.cos(ang) * spd,
           vy: Math.sin(ang) * spd - 35,
           life: 1.0,
-          decay: 0.75 + Math.random() * 0.55,
+          decay: 0.72 + Math.random() * 0.5,
           glyph: glyphs[i % glyphs.length],
           color: palette[i % palette.length],
           size: 11 + Math.random() * 9,
@@ -418,20 +479,31 @@
 
     triggerLiveDrop(ornament) {
       this.dropAnim = { id: ornament.id, progress: 0 };
-      this.launchFirework(this.cssW * 0.5, this.cssH * 0.28, "#F6C867", 42);
+      this.launchRocketFirework(this.cssW * 0.5, this.cssH * 0.24);
     }
 
     setState(patch) {
-      if (patch.themeId && this.themes[patch.themeId]) this.themeId = patch.themeId;
+      if (patch.themeId && this.themes[patch.themeId]) {
+        if (patch.themeId !== this.themeId && !this.reducedMotion) this.growProgress = 0.05;
+        this.themeId = patch.themeId;
+      }
       if (patch.viewMode) this.viewMode = patch.viewMode;
-      if (patch.shaderMode) this.shaderMode = patch.shaderMode;
+      if (patch.shaderMode) {
+        if (patch.shaderMode === "phosphor" && this.shaderMode !== "phosphor") {
+          this.crtWarmup = 1.0;
+          this.glitchBurst = 0.65;
+        }
+        this.shaderMode = patch.shaderMode;
+      }
       if (typeof patch.showSnow === "boolean") this.showSnow = patch.showSnow;
       if (typeof patch.showGarland === "boolean") this.showGarland = patch.showGarland;
       if (typeof patch.showOrnaments === "boolean") this.showOrnaments = patch.showOrnaments;
       if (Array.isArray(patch.ornaments)) this.ornaments = patch.ornaments;
       if (patch.qrMatrix && patch.qrMatrix !== this.qrMatrix) {
         this.qrMatrix = patch.qrMatrix;
-        this.cloud = buildCloud(this.qrMatrix, patch.seedKey || "hoho");
+        const built = buildCloud(this.qrMatrix, patch.seedKey || "hoho", this.lowPower);
+        this.cloud = built.pts;
+        this.lightCount = built.lightCount;
       }
     }
 
@@ -442,51 +514,118 @@
 
     resetCamera() {
       this.rotY = 0;
-      this.tiltX = 0.08;
+      this.tiltX = 0.07;
       this.setZoom(1.0);
     }
 
-    _drawAurora(ctx, w, h, t, theme) {
+    // Grounded Arctic Night World (Moon + Aurora + Pine Ridge + Snowy Hill)
+    _drawWorld(ctx, w, h, t, theme) {
       const dimMul = this.shaderMode === "dim" ? 0.42 : 1.0;
+      const isPhosphor = this.shaderMode === "phosphor";
       const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, this.shaderMode === "phosphor" ? "#030a06" : "#05070e");
-      bg.addColorStop(0.55, this.shaderMode === "dim" ? "#04060b" : "#090e1a");
-      bg.addColorStop(1, "#05070c");
+      bg.addColorStop(0, isPhosphor ? "#030b06" : "#05070d");
+      bg.addColorStop(0.62, isPhosphor ? "#05140b" : "#0a101d");
+      bg.addColorStop(1, "#070b14");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      // Animated Aurora Borealis ribbons
+      // Soft Arctic Full Moon (upper-left sky)
+      if (this.morph < 0.85) {
+        const mx = w * 0.22;
+        const my = h * 0.2;
+        ctx.save();
+        ctx.globalAlpha = (1 - this.morph) * dimMul;
+        const mHalo = ctx.createRadialGradient(mx, my, 8, mx, my, Math.min(w, h) * 0.16);
+        mHalo.addColorStop(0, isPhosphor ? "rgba(134, 239, 172, 0.38)" : "rgba(246, 242, 233, 0.34)");
+        mHalo.addColorStop(0.35, isPhosphor ? "rgba(74, 222, 128, 0.10)" : "rgba(186, 214, 245, 0.09)");
+        mHalo.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = mHalo;
+        ctx.beginPath();
+        ctx.arc(mx, my, Math.min(w, h) * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = isPhosphor ? "#bbf7d0" : "#f6f2e9";
+        ctx.beginPath();
+        ctx.arc(mx, my, Math.max(12, Math.min(w, h) * 0.022), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Northern Aurora Borealis Curtains
       ctx.save();
       ctx.globalCompositeOperation = "screen";
       for (let band = 0; band < 2; band += 1) {
-        const yBase = h * (0.22 + band * 0.14);
-        const shift = Math.sin(t * (0.22 + band * 0.1) + band * 2.1) * w * 0.12;
+        const yBase = h * (0.2 + band * 0.14);
+        const shift = Math.sin(t * (0.2 + band * 0.09) + band * 2.1) * w * 0.11;
         const grad = ctx.createRadialGradient(
-          w * (0.35 + band * 0.3) + shift, yBase, 10,
-          w * (0.35 + band * 0.3) + shift, yBase, Math.max(w, h) * 0.48
+          w * (0.36 + band * 0.28) + shift, yBase, 10,
+          w * (0.36 + band * 0.28) + shift, yBase, Math.max(w, h) * 0.46
         );
-        if (this.shaderMode === "phosphor") {
+        if (isPhosphor) {
           grad.addColorStop(0, `rgba(62, 232, 132, ${0.14 * dimMul})`);
           grad.addColorStop(1, "rgba(0,0,0,0)");
         } else if (band === 0) {
-          grad.addColorStop(0, `rgba(74, 222, 160, ${0.12 * dimMul})`);
-          grad.addColorStop(0.5, `rgba(56, 189, 248, ${0.06 * dimMul})`);
+          grad.addColorStop(0, `rgba(52, 211, 153, ${0.12 * dimMul})`);
+          grad.addColorStop(0.5, `rgba(56, 189, 248, ${0.05 * dimMul})`);
           grad.addColorStop(1, "rgba(0,0,0,0)");
         } else {
-          grad.addColorStop(0, `rgba(246, 200, 103, ${0.11 * dimMul})`);
+          grad.addColorStop(0, `rgba(232, 190, 90, ${0.09 * dimMul})`);
           grad.addColorStop(1, "rgba(0,0,0,0)");
         }
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
       }
 
-      // Warm floor glow under tree
-      const glow = ctx.createRadialGradient(w * 0.5, h * 0.54, 18, w * 0.5, h * 0.54, Math.min(w, h) * 0.45);
-      glow.addColorStop(0, theme.swatch + (this.shaderMode === "dim" ? "18" : "24"));
+      const glow = ctx.createRadialGradient(w * 0.5, h * 0.56, 16, w * 0.5, h * 0.56, Math.min(w, h) * 0.42);
+      glow.addColorStop(0, theme.swatch + (this.shaderMode === "dim" ? "14" : "20"));
       glow.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
       ctx.restore();
+
+      // Distant Pine-Ridge Horizon & Curved Snow-Drift Hill (grounds the tree in space)
+      if (this.morph < 0.85) {
+        ctx.save();
+        ctx.globalAlpha = (1 - this.morph) * (this.shaderMode === "dim" ? 0.55 : 0.92);
+        const ridgeY = h * 0.81;
+
+        // Distant mountain / treeline silhouette
+        ctx.fillStyle = isPhosphor ? "#06190d" : "#09111d";
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        ctx.lineTo(0, ridgeY + 8);
+        const steps = 28;
+        for (let i = 0; i <= steps; i += 1) {
+          const px = (i / steps) * w;
+          const wave = Math.sin(i * 0.9) * 14 + Math.cos(i * 2.3) * 8;
+          ctx.lineTo(px, ridgeY + wave);
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // Foreground curved snow hill beneath trunk
+        const hillGrad = ctx.createLinearGradient(0, h * 0.83, 0, h);
+        hillGrad.addColorStop(0, isPhosphor ? "rgba(22, 68, 42, 0.55)" : "rgba(24, 34, 52, 0.72)");
+        hillGrad.addColorStop(1, isPhosphor ? "rgba(6, 20, 12, 0.96)" : "rgba(8, 11, 18, 0.98)");
+        ctx.fillStyle = hillGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        ctx.lineTo(0, h * 0.91);
+        ctx.quadraticCurveTo(w * 0.5, h * 0.78, w, h * 0.91);
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // Subtle rim highlight along snow crest
+        ctx.strokeStyle = isPhosphor ? "rgba(134, 239, 172, 0.22)" : "rgba(246, 242, 233, 0.14)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.91);
+        ctx.quadraticCurveTo(w * 0.5, h * 0.78, w, h * 0.91);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     _draw(t, dt) {
@@ -501,20 +640,38 @@
       const rate = this.reducedMotion ? 1 : Math.min(1, dt * 4.5);
       this.morph += (targetMorph - this.morph) * rate;
       this.nebula += (targetNebula - this.nebula) * rate;
+
+      if (this.growProgress < 1) {
+        this.growProgress = Math.min(1, this.growProgress + dt * 0.95);
+      }
+      if (this.explodeTimer > 0) {
+        this.explodeTimer = Math.max(0, this.explodeTimer - dt);
+      }
+      if (this.crtWarmup > 0) this.crtWarmup = Math.max(0, this.crtWarmup - dt * 1.6);
+      if (this.glitchBurst > 0) this.glitchBurst = Math.max(0, this.glitchBurst - dt * 2.2);
+
+      // Smooth bell-curve burst factor for Elevate-North-style Explode (0 -> 1 -> 0)
+      let explodeFactor = 0;
+      if (this.explodeTimer > 0) {
+        const u = 1 - this.explodeTimer / 2.4;
+        explodeFactor = Math.sin(Math.min(1, u) * Math.PI);
+        explodeFactor = explodeFactor * explodeFactor;
+      }
+
       if (this.dropAnim) {
         this.dropAnim.progress = Math.min(1, this.dropAnim.progress + dt * 1.4);
         if (this.dropAnim.progress >= 1) this.dropAnim = null;
       }
 
       if (!this.dragging && !this.reducedMotion && this.morph < 0.85) {
-        this.rotY += dt * (this.shaderMode === "nebula" ? 0.52 : 0.28);
+        this.rotY += dt * (this.shaderMode === "nebula" ? 0.52 : 0.26);
       }
 
       ctx.save();
       ctx.scale(dpr, dpr);
-      this._drawAurora(ctx, w, h, t, theme);
+      this._drawWorld(ctx, w, h, t, theme);
 
-      // Snowfall with depth bokeh
+      // Snowfall
       if (this.showSnow && this.morph < 0.9) {
         ctx.fillStyle = this.shaderMode === "phosphor" ? "#86efac" : theme.snowColor || "#f2ede4";
         for (let i = 0; i < this.snow.length; i += 1) {
@@ -532,8 +689,8 @@
       }
 
       const cx = w * 0.5;
-      const cy = h * 0.53;
-      const scale = Math.min(w, h) * 0.068 * this.zoom;
+      const cy = h * 0.52;
+      const scale = Math.min(w, h) * 0.066 * this.zoom;
       const pitch = this.viewMode === "top" ? 1.38 : this.tiltX;
       const cosY = Math.cos(this.rotY), sinY = Math.sin(this.rotY);
       const cosX = Math.cos(pitch), sinX = Math.sin(pitch);
@@ -550,6 +707,7 @@
 
       const isDim = this.shaderMode === "dim";
       const isPhosphor = this.shaderMode === "phosphor";
+      const isBayer = this.shaderMode === "bayer";
 
       let instCount = 0;
       const data = this.webgl ? this.webgl.data : null;
@@ -557,11 +715,18 @@
       for (let i = 0; i < this.cloud.length; i += 1) {
         const p = this.cloud[i];
         if (p.kind === "garland" && !this.showGarland) continue;
+        // Top-to-bottom growth bloom (star -> trunk)
+        if (1 - p.hFrac > this.growProgress) continue;
 
-        // Blend tree position with Nebula scatter coordinates
-        const px0 = p.x + (p.nx - p.x) * this.nebula;
-        const py0 = p.y + (p.ny - p.y) * this.nebula;
-        const pz0 = p.z + (p.nz - p.z) * this.nebula;
+        let px0 = p.x + (p.nx - p.x) * this.nebula;
+        let py0 = p.y + (p.ny - p.y) * this.nebula;
+        let pz0 = p.z + (p.nz - p.z) * this.nebula;
+
+        if (explodeFactor > 0.001) {
+          px0 += (p.ex - px0) * explodeFactor;
+          py0 += (p.ey - py0) * explodeFactor;
+          pz0 += (p.ez - pz0) * explodeFactor;
+        }
 
         const rx = px0 * cosY - pz0 * sinY;
         const rz = px0 * sinY + pz0 * cosY;
@@ -570,32 +735,35 @@
         const rz2 = ry0 * sinX + rz * cosX;
 
         const persp = 18 / (18 - rz2);
-        const sxTree = cx + rx * scale * persp;
-        const syTree = cy - ry * scale * persp;
+        let sxTree = cx + rx * scale * persp;
+        let syTree = cy - ry * scale * persp;
+
+        if (isBayer) {
+          // Snap onto crisp 6px PixelFX virtual grid
+          sxTree = Math.round(sxTree / 6) * 6;
+          syTree = Math.round(syTree / 6) * 6;
+        }
 
         const wave = Math.max(0, Math.min(1, (this.morph * 1.45) - p.qrR * 0.45));
         const ease = wave * wave * (3 - 2 * wave);
         const sx = sxTree + (cx + p.qrX * qrHalf - sxTree) * ease;
         const sy = syTree + (cy + p.qrZ * qrHalf - syTree) * ease;
 
-        // Cursor-reactive local spotlight (inspired by egorshest/webgl-ascii-hero)
         const distCursor = Math.hypot(sx - this.mouseX, sy - this.mouseY);
-        const cursorBoost = distCursor < 115 ? (1 - distCursor / 115) * 0.45 : 0;
+        const cursorBoost = distCursor < 110 ? (1 - distCursor / 110) * 0.42 : 0;
 
         let rgb = foliageRgb[p.shade];
         let alpha = Math.max(0.2, Math.min(1, 0.46 + (rz2 + 4) * 0.085));
-        let size = Math.max(8, 12.5 * persp * (0.85 + 0.15 * this.zoom));
+        let size = Math.max(8, 12.2 * persp * (0.85 + 0.15 * this.zoom));
 
-        if (isDim && p.kind === "foliage") {
-          alpha *= 0.34;
-        }
+        if (isDim && p.kind === "foliage") alpha *= 0.34;
         if (p.kind === "trunk") {
           rgb = trunkRgb;
           alpha *= 1 - ease;
         } else if (p.kind === "garland") {
           rgb = garlandRgb;
           alpha = Math.min(1, alpha + 0.25);
-          size *= 1.1;
+          size *= 1.08;
         } else if (p.kind === "light") {
           rgb = lightRgb[p.lightIdx];
           const tw = 0.55 + 0.45 * Math.sin(t * 3.8 + p.phase) + audioPulse * 0.35;
@@ -603,18 +771,28 @@
           size *= 1.16 + 0.22 * tw;
         }
 
+        // PixelFX 4x4 Bayer Ordered Dither thresholding
+        if (isBayer && ease < 0.4) {
+          const bx = (Math.floor(sx / 6) & 3);
+          const by = (Math.floor(sy / 6) & 3);
+          const threshold = (BAYER_4X4[by * 4 + bx] + 0.5) / 16;
+          if (alpha < threshold * 0.92 && p.kind === "foliage") continue;
+          alpha = 1.0;
+          size = 11.5;
+        }
+
         if (isPhosphor) {
-          rgb = p.kind === "light" ? [0.75, 1.0, 0.85] : phosphorRgb;
+          rgb = p.kind === "light" ? [0.78, 1.0, 0.86] : phosphorRgb;
         }
 
         if (cursorBoost > 0) {
           rgb = [
-            Math.min(1, rgb[0] + cursorBoost * 0.65),
-            Math.min(1, rgb[1] + cursorBoost * 0.55),
-            Math.min(1, rgb[2] + cursorBoost * 0.3),
+            Math.min(1, rgb[0] + cursorBoost * 0.6),
+            Math.min(1, rgb[1] + cursorBoost * 0.52),
+            Math.min(1, rgb[2] + cursorBoost * 0.28),
           ];
-          size *= 1 + cursorBoost * 0.3;
-          alpha = Math.min(1, alpha + cursorBoost * 0.35);
+          size *= 1 + cursorBoost * 0.26;
+          alpha = Math.min(1, alpha + cursorBoost * 0.32);
         }
 
         if (ease > 0.1) {
@@ -646,53 +824,57 @@
 
       if (this.webgl) {
         this.webgl.render(Math.floor(w * dpr), Math.floor(h * dpr), instCount);
+        // PixelFX RGB-split glitch ghost during CRT warm-up or Explode burst
+        if (this.glitchBurst > 0.05) {
+          const split = Math.round(this.glitchBurst * 7);
+          ctx.save();
+          ctx.globalAlpha = 0.45 * this.glitchBurst;
+          ctx.globalCompositeOperation = "screen";
+          ctx.drawImage(this.webgl.canvas, -split, 0, w, h);
+          ctx.drawImage(this.webgl.canvas, split, 0, w, h);
+          ctx.restore();
+        }
         ctx.drawImage(this.webgl.canvas, 0, 0, w, h);
       }
 
-      // Golden Star Topper (clickable for fireworks!)
+      // Golden Star Topper
       if (this.morph < 0.85) {
         const starY = (TREE_HEIGHT * 0.53) * cosX;
         const starZ = (TREE_HEIGHT * 0.53) * sinX;
         const sp = 18 / (18 - starZ);
         const sx = cx;
-        const sy = cy - starY * scale * sp;
+        const sy = cy - starY * scale * sp - explodeFactor * 64;
         this.starHit = { x: sx, y: sy, r: 30 };
 
         ctx.save();
         ctx.globalAlpha = (1 - this.morph) * (1 - this.nebula * 0.5);
-        const starPulse = 1 + 0.1 * Math.sin(t * 2.8) + audioPulse * 0.25;
-        const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 38 * starPulse);
+        const starPulse = 1 + 0.09 * Math.sin(t * 2.8) + audioPulse * 0.24;
+        const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 36 * starPulse);
         sg.addColorStop(0, "#FFF9D9");
         sg.addColorStop(0.35, theme.star || "#FFD86B");
         sg.addColorStop(1, "rgba(255,216,107,0)");
         ctx.fillStyle = sg;
         ctx.beginPath();
-        ctx.arc(sx, sy, 38 * starPulse, 0, Math.PI * 2);
+        ctx.arc(sx, sy, 36 * starPulse, 0, Math.PI * 2);
         ctx.fill();
 
-        // Render genuine MIT christmas-star.svg on top if loaded
         const starImg = this.svgSprites.get(1);
         if (starImg) {
-          const sz = 32 * starPulse;
+          const sz = 31 * starPulse;
           ctx.drawImage(starImg, sx - sz / 2, sy - sz / 2, sz, sz);
-        } else {
-          ctx.fillStyle = "#FFF7D6";
-          ctx.font = '700 24px "JetBrains Mono", monospace';
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText("✦", sx, sy);
         }
         ctx.restore();
       }
 
-      // Interactive Ornaments with Genuine MIT SVG Sprites
+      // Interactive Ornaments with 16 MIT SVG Sprites
       this.hitOrnaments = [];
       if (this.showOrnaments && this.morph < 0.55 && this.nebula < 0.5 && this.ornaments.length) {
         const projected = [];
         for (let i = 0; i < this.ornaments.length; i += 1) {
           const orn = this.ornaments[i];
           const frac = ((i + 0.5) / Math.max(6, this.ornaments.length + 1)) * 0.78 + 0.1;
-          const r = TREE_BASE_RADIUS * (1 - frac * 0.88) * 0.94;
+          if (1 - frac > this.growProgress) continue;
+          const r = TREE_BASE_RADIUS * (1 - frac * 0.88) * 0.94 * (1 + explodeFactor * 1.9);
           const ang = i * 2.39996 + (orn.seed || i) * 0.001;
           const ox = r * Math.cos(ang);
           const oz = r * Math.sin(ang);
@@ -724,7 +906,7 @@
           const item = projected[i];
           const orn = item.orn;
           const isHover = this.hoveredOrnamentId === orn.id;
-          const col = this.ornamentColors[orn.colorIdx % this.ornamentColors.length] || "#F5C451";
+          const col = this.ornamentColors[orn.colorIdx % this.ornamentColors.length] || "#E8BE5A";
           const sway = isHover ? Math.sin(t * 10) * 0.16 : Math.sin(t * 2 + i) * 0.04;
           const drawR = item.r * (isHover ? 1.24 : 1.0);
 
@@ -733,16 +915,14 @@
           ctx.translate(item.x, item.y);
           ctx.rotate(sway);
 
-          // Warm radial halo
-          const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, drawR * 1.6);
-          halo.addColorStop(0, col + (isHover ? "AA" : "55"));
+          const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, drawR * 1.55);
+          halo.addColorStop(0, col + (isHover ? "AA" : "50"));
           halo.addColorStop(1, "rgba(0,0,0,0)");
           ctx.fillStyle = halo;
           ctx.beginPath();
-          ctx.arc(0, 0, drawR * 1.6, 0, Math.PI * 2);
+          ctx.arc(0, 0, drawR * 1.55, 0, Math.PI * 2);
           ctx.fill();
 
-          // Genuine MIT SVG ornament sprite
           const sprite = this.svgSprites.get(orn.ornamentType % this.ornamentTypes.length);
           if (sprite) {
             ctx.drawImage(sprite, -drawR, -drawR, drawR * 2, drawR * 2);
@@ -753,20 +933,19 @@
             ctx.fill();
           }
 
-          // Floating subtle tag on hover or demo ornament
           if (isHover || orn.badge) {
             const label = orn.badge || `#${orn.seq}`;
             ctx.rotate(-sway);
-            ctx.font = '600 10px "JetBrains Mono", monospace';
-            const tw = ctx.measureText(label).width + 12;
-            ctx.fillStyle = "rgba(10, 13, 21, 0.88)";
+            ctx.font = '500 10px "JetBrains Mono", monospace';
+            const tw = ctx.measureText(label).width + 14;
+            ctx.fillStyle = "rgba(11, 13, 20, 0.9)";
             ctx.beginPath();
             ctx.roundRect(-tw / 2, drawR + 4, tw, 18, 9);
             ctx.fill();
-            ctx.strokeStyle = isHover ? "#F6C867" : "rgba(255,255,255,0.18)";
+            ctx.strokeStyle = isHover ? "#E8BE5A" : "rgba(246,242,233,0.14)";
             ctx.lineWidth = 1;
             ctx.stroke();
-            ctx.fillStyle = isHover ? "#F6C867" : "#F6F2E9";
+            ctx.fillStyle = isHover ? "#E8BE5A" : "#F6F2E9";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
             ctx.fillText(label, 0, drawR + 13);
@@ -776,27 +955,50 @@
         }
       }
 
-      // 3D ASCII Fireworks
-      if (this.fireworks.length) {
-        for (let i = this.fireworks.length - 1; i >= 0; i -= 1) {
-          const fw = this.fireworks[i];
-          fw.x += fw.vx * dt;
-          fw.y += fw.vy * dt;
-          fw.vy += 210 * dt;
-          fw.life -= fw.decay * dt;
-          if (fw.life <= 0) {
-            this.fireworks.splice(i, 1);
-            continue;
-          }
-          ctx.save();
-          ctx.globalAlpha = Math.max(0, fw.life);
-          ctx.fillStyle = fw.color;
-          ctx.font = `700 ${Math.round(fw.size)}px "JetBrains Mono", monospace`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(fw.glyph, fw.x, fw.y);
-          ctx.restore();
+      // Rocket Trails rising from snow hill -> burst into ASCII fireworks
+      for (let i = this.rockets.length - 1; i >= 0; i -= 1) {
+        const rk = this.rockets[i];
+        rk.progress += dt * 1.85;
+        const e = 1 - Math.pow(1 - Math.min(1, rk.progress), 2);
+        const rx = rk.x + (rk.tx - rk.x) * e;
+        const ry = rk.y + (rk.ty - rk.y) * e;
+        ctx.save();
+        ctx.strokeStyle = "rgba(232, 190, 90, 0.7)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry + 18);
+        ctx.lineTo(rx, ry);
+        ctx.stroke();
+        ctx.fillStyle = "#FFF7D6";
+        ctx.beginPath();
+        ctx.arc(rx, ry, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        if (rk.progress >= 1) {
+          this.rockets.splice(i, 1);
+          this.launchFirework(rk.tx, rk.ty, "#E8BE5A", 42);
         }
+      }
+
+      // 3D ASCII Fireworks
+      for (let i = this.fireworks.length - 1; i >= 0; i -= 1) {
+        const fw = this.fireworks[i];
+        fw.x += fw.vx * dt;
+        fw.y += fw.vy * dt;
+        fw.vy += 205 * dt;
+        fw.life -= fw.decay * dt;
+        if (fw.life <= 0) {
+          this.fireworks.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, fw.life);
+        ctx.fillStyle = fw.color;
+        ctx.font = `600 ${Math.round(fw.size)}px "JetBrains Mono", monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(fw.glyph, fw.x, fw.y);
+        ctx.restore();
       }
 
       // Scannable QR Plate Overlay
@@ -812,10 +1014,10 @@
         ctx.globalAlpha = a;
         ctx.fillStyle = "#FAF5EB";
         ctx.beginPath();
-        ctx.roundRect(left, top, qrPlateSize, qrPlateSize, 22);
+        ctx.roundRect(left, top, qrPlateSize, qrPlateSize, 20);
         ctx.fill();
 
-        ctx.fillStyle = "#0B0D12";
+        ctx.fillStyle = "#07080D";
         for (let r = 0; r < s; r += 1) {
           for (let c = 0; c < s; c += 1) {
             if (this.qrMatrix.grid[r * s + c] === 1) {
@@ -831,16 +1033,31 @@
         ctx.restore();
       }
 
-      // CRT Phosphor Scanlines & Vignette Overlay
+      // PixelFX CRT Scanlines, Rolling Refresh Band, 30Hz Flicker & Power-On Warm-Up Flash
       if (isPhosphor) {
         ctx.save();
-        ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+        const flicker = 0.92 + 0.08 * Math.sin(t * 188.5);
+        ctx.fillStyle = `rgba(0, 0, 0, ${(0.24 * flicker).toFixed(3)})`;
         for (let y = 0; y < h; y += 3) {
           ctx.fillRect(0, y, w, 1);
         }
+        // Rolling refresh band (ported from pixelfx crt-off.js)
+        const bandY = ((t * 120) % (h + 40)) - 20;
+        const bandGrad = ctx.createLinearGradient(0, bandY - 14, 0, bandY + 14);
+        bandGrad.addColorStop(0, "rgba(134, 239, 172, 0)");
+        bandGrad.addColorStop(0.5, "rgba(134, 239, 172, 0.12)");
+        bandGrad.addColorStop(1, "rgba(134, 239, 172, 0)");
+        ctx.fillStyle = bandGrad;
+        ctx.fillRect(0, bandY - 14, w, 28);
+
+        if (this.crtWarmup > 0) {
+          ctx.fillStyle = `rgba(187, 247, 208, ${(0.22 * this.crtWarmup * this.crtWarmup).toFixed(3)})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+
         const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.3, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
         vig.addColorStop(0, "rgba(0,0,0,0)");
-        vig.addColorStop(1, "rgba(0,12,6,0.55)");
+        vig.addColorStop(1, "rgba(0,12,6,0.52)");
         ctx.fillStyle = vig;
         ctx.fillRect(0, 0, w, h);
         ctx.restore();
