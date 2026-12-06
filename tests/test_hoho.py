@@ -264,6 +264,24 @@ def test_christmas_day_server_seal_and_sse_route(isolated_env, monkeypatch):
     assert mail_open["sealed"] is False
     assert mail_open["messages"][0]["body"] == "Do not peek until Christmas Day!"
 
+    # PATCH /api/trees/{handle} accepts nested {"config": {...}} payload and persists scenery/spotify/lock
+    patched = client.patch(
+        "/api/trees/seal_2026",
+        json={
+            "config": {
+                "scenery": "hearth",
+                "spotifyUrl": "https://open.spotify.com/track/2FRnf9qhLbvw8fu4IBXx78",
+                "spotifyTitle": "Last Christmas",
+                "christmasLock": False,
+            }
+        },
+    )
+    assert patched.status_code == 200
+    pub = client.get("/api/trees/seal_2026").json()
+    assert pub["config"]["scenery"] == "hearth"
+    assert pub["config"]["spotifyTitle"] == "Last Christmas"
+    assert pub["config"]["christmasLock"] is False
+
     # Invalid handle on SSE stream returns 404
     bad_sse = client.get("/api/trees/!!bad!!/stream")
     assert bad_sse.status_code == 404

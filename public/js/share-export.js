@@ -346,5 +346,58 @@
     return done;
   }
 
-  window.HohoShare = { renderInviteCard, renderLetterStoryCard, exportPhoneWallpaper, exportStoryLoopVideo, shareOrDownloadBlob };
+  function downloadDataUrl(url, filename) {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename || "hoho-export.png";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  async function renderInvitePng(format, opts) {
+    const o = opts || {};
+    if (format === "wallpaper") {
+      return exportPhoneWallpaper(o.treeCanvas, o.theme, o.config || {});
+    }
+    return renderInviteCard(o.shareUrl || "", o.qrMatrix, o.theme, o.config || {}, format || "story");
+  }
+
+  async function renderLetterStoryPng(msg, config, theme, qrMatrix, shareUrl) {
+    const th = theme || { swatch: "#E8BE5A", qrDark: "#74E39A", qrFinder: "#E8BE5A" };
+    return renderLetterStoryCard(msg, shareUrl || window.location.href, qrMatrix, th, config || {}, "");
+  }
+
+  async function recordTreeLoopVideo(treeCanvas, onQr, onTree) {
+    if (typeof MediaRecorder === "undefined" || !treeCanvas || !treeCanvas.captureStream) {
+      throw new Error("Video recording is not supported in this browser.");
+    }
+    const stream = treeCanvas.captureStream(30);
+    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+      ? "video/webm;codecs=vp9"
+      : "video/webm";
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000 });
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+    const done = new Promise((resolve) => {
+      rec.onstop = () => resolve(new Blob(chunks, { type: mime }));
+    });
+    rec.start();
+    setTimeout(() => { if (onQr) onQr(); }, 2400);
+    setTimeout(() => { if (onTree) onTree(); }, 5400);
+    setTimeout(() => { if (rec.state === "recording") rec.stop(); }, 6600);
+    return done;
+  }
+
+  window.HohoShare = {
+    renderInviteCard,
+    renderLetterStoryCard,
+    exportPhoneWallpaper,
+    exportStoryLoopVideo,
+    shareOrDownloadBlob,
+    renderInvitePng,
+    renderLetterStoryPng,
+    downloadDataUrl,
+    recordTreeLoopVideo,
+  };
 })();

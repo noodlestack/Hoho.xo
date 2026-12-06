@@ -415,7 +415,8 @@ async def api_tree_patch(handle: str, request: Request) -> JSONResponse:
     ):
         return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
     body = await request.json()
-    meta["config"] = sanitize_config_patch(body, meta["config"])
+    patch_obj = body.get("config") if isinstance(body.get("config"), dict) else body
+    meta["config"] = sanitize_config_patch(patch_obj, meta["config"])
     await save_tree_meta(meta)
     return JSONResponse(
         {"ok": True, "handle": clean, "config": meta["config"]},
