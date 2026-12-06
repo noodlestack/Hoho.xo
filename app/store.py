@@ -165,7 +165,20 @@ async def save_tree_meta(meta: dict[str, Any]) -> dict[str, Any]:
         return meta
 
 
-async def list_messages(handle: str) -> list[dict[str, Any]]:
+def _is_message_active(m: dict[str, Any], *, include_deleted: bool = False) -> bool:
+    if not include_deleted and m.get("deletedAt"):
+        return False
+    exp = m.get("expiresAt")
+    if exp:
+        try:
+            if datetime.fromisoformat(str(exp)) <= datetime.now(UTC):
+                return False
+        except ValueError:
+            pass
+    return True
+
+
+async def list_messages(handle: str, *, include_deleted: bool = False) -> list[dict[str, Any]]:
     clean = parse_handle(handle)
     if not clean:
         return []
@@ -174,13 +187,47 @@ async def list_messages(handle: str) -> list[dict[str, Any]]:
         if not ids:
             return []
         raw_items = await _kv_pipeline([["GET", _msg_key(clean, mid)] for mid in ids])
-        msgs = [m for m in (_decode_json(r) for r in raw_items) if isinstance(m, dict)]
+        msgs = [
+            m
+            for m in (_decode_json(r) for r in raw_items)
+            if isinstance(m, dict) and _is_message_active(m, include_deleted=include_deleted)
+        ]
         msgs.sort(key=lambda m: int(m.get("seq", 0)), reverse=True)
         return msgs
     with _FILE_LOCK:
-        msgs = list(_read_local_db().get("messages", {}).get(clean, []))
+        raw_msgs = list(_read_local_db().get("messages", {}).get(clean, []))
+        msgs = [m for m in raw_msgs if _is_message_active(m, include_deleted=include_deleted)]
         msgs.sort(key=lambda m: int(m.get("seq", 0)), reverse=True)
         return msgs
+
+
+async def append_audit_event(handle: str, event_type: str, target_id: str | None = None) -> dict[str, Any]:
+    """Append a privacy-safe audit record (timestamps & IDs only; never raw IP or letter body)."""
+    event = {
+        "id": f"evt_{int(time.time() * 1000)}_{os.urandom(3).hex()}",
+        "eventType": event_type,
+        "targetId": target_id,
+        "createdAt": datetime.now(UTC).isoformat(),
+    }
+    if is_kv_configured():
+        key = f"{KEY_PREFIX}:audit:{handle}"
+        await _kv_pipeline([["LPUSH", key, json.dumps(event)], ["LTRIM", key, 0, 199]])
+        return event
+    with _FILE_LOCK:
+        db = _read_local_db()
+        arr = db.setdefault("audit", {}).setdefault(handle, [])
+        arr.insert(0, event)
+        db["audit"][handle] = arr[:200]
+        _write_local_db(db)
+        return event
+
+
+async def list_audit_events(handle: str) -> list[dict[str, Any]]:
+    if is_kv_configured():
+        raw = await _kv_cmd("LRANGE", f"{KEY_PREFIX}:audit:{handle}", 0, 199) or []
+        return [e for e in (_decode_json(r) for r in raw) if isinstance(e, dict)]
+    with _FILE_LOCK:
+        return list(_read_local_db().get("audit", {}).get(handle, []))
 
 
 async def append_message(handle: str, msg: dict[str, Any]) -> dict[str, Any]:

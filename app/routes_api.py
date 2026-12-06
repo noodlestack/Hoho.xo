@@ -6,7 +6,7 @@ import os
 import secrets
 import time
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -39,6 +39,7 @@ from app.security import (
     verify_password,
 )
 from app.store import (
+    append_audit_event,
     append_message,
     create_tree_if_absent,
     delete_message,
@@ -47,6 +48,7 @@ from app.store import (
     get_tree_meta,
     is_kv_configured,
     is_storage_configured_for_runtime,
+    list_audit_events,
     list_messages,
     mark_all_messages_read,
     save_tree_meta,
@@ -69,15 +71,34 @@ def _christmas_unlock_iso(now: datetime | None = None) -> tuple[bool, str | None
     return False, None
 
 
+def _redact_one_time_previews(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Never expose unrevealed or already-consumed one-time reveal letter text in list previews."""
+    out: list[dict[str, Any]] = []
+    for m in messages:
+        if m.get("oneTimeReveal"):
+            out.append(
+                {
+                    **m,
+                    "body": "",
+                    "oneTimePending": not bool(m.get("revealedAt")),
+                    "oneTimeConsumed": bool(m.get("revealedAt")),
+                }
+            )
+        else:
+            out.append(m)
+    return out
+
+
 def _apply_christmas_lock(
     config: dict[str, Any], messages: list[dict[str, Any]]
 ) -> tuple[list[dict[str, Any]], bool, str | None]:
     """Server-enforced Dec 25 seal: redacts letter bodies before Christmas Day when enabled."""
+    safe_msgs = _redact_one_time_previews(messages)
     if not config.get("christmasLock"):
-        return messages, False, None
+        return safe_msgs, False, None
     is_sealed, until_iso = _christmas_unlock_iso()
     if not is_sealed:
-        return messages, False, None
+        return safe_msgs, False, None
     redacted = [
         {
             **m,
@@ -85,7 +106,7 @@ def _apply_christmas_lock(
             "sealed": True,
             "sealedUntil": until_iso,
         }
-        for m in messages
+        for m in safe_msgs
     ]
     return redacted, True, until_iso
 
@@ -116,9 +137,17 @@ async def api_health() -> JSONResponse:
 
 
 @router.get("/api/qr")
-async def api_qr(url: str = "https://hoho-xo.vercel.app") -> JSONResponse:
+async def api_qr(
+    url: str = "https://hoho-xo.vercel.app",
+    high_contrast: bool = False,
+    strict: bool = True,
+) -> JSONResponse:
+    try:
+        mat = generate_qr_matrix(url, high_contrast=high_contrast, strict=strict)
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
     return JSONResponse(
-        generate_qr_matrix(url),
+        mat,
         headers={"Cache-Control": "public, max-age=300"},
     )
 
@@ -252,7 +281,8 @@ async def api_trees_post(request: Request) -> JSONResponse:
                     active_cookie = derive_owner_session_token(
                         handle, existing["ownerTokenHash"], pw_hash
                     )
-                msgs = await list_messages(handle)
+                raw_msgs = await list_messages(handle)
+                msgs, _, _ = _apply_christmas_lock(existing["config"], raw_msgs)
                 res = JSONResponse(
                     {
                         "ok": True,
@@ -314,7 +344,8 @@ async def api_trees_post(request: Request) -> JSONResponse:
         sess = derive_owner_session_token(
             handle, existing["ownerTokenHash"], existing.get("passwordHash", "")
         )
-        msgs = await list_messages(handle)
+        raw_msgs = await list_messages(handle)
+        msgs, _, _ = _apply_christmas_lock(existing["config"], raw_msgs)
         res = JSONResponse(
             {
                 "ok": True,
@@ -590,10 +621,18 @@ async def api_messages_post(handle: str, request: Request) -> JSONResponse:
             status_code=409,
         )
 
-    text = str(body.get("body") or "")
-    verdict = classify_message(text, meta["config"].get("mutedWords", ""))
+    raw_text = str(body.get("body") or "")
+    verdict = classify_message(raw_text, meta["config"].get("mutedWords", ""))
     if verdict["decision"] == "reject":
         return JSONResponse({"ok": False, "error": verdict["reason"]}, status_code=400)
+    sanitized_text = str(verdict.get("sanitized") or raw_text).strip()
+
+    one_time = bool(body.get("oneTimeReveal", False))
+    expires_at: str | None = None
+    raw_exp = body.get("expiresInHours")
+    if isinstance(raw_exp, (int, float)) and raw_exp > 0:
+        bounded_hours = min(720.0, float(raw_exp))
+        expires_at = (datetime.now(UTC) + timedelta(hours=bounded_hours)).isoformat()
 
     raw_orn = body.get("ornamentType")
     if raw_orn is None:
@@ -621,17 +660,23 @@ async def api_messages_post(handle: str, request: Request) -> JSONResponse:
     msg = {
         "id": f"m_{secrets.token_hex(8)}",
         "seq": len(existing_msgs) + 1,
-        "body": text.strip(),
+        "body": sanitized_text,
         "ornamentType": orn_type,
         "colorIdx": color_idx,
         "seed": int(time.time() * 1000) % 1000000,
         "status": "visible",
+        "oneTimeReveal": one_time,
+        "revealedAt": None,
+        "expiresAt": expires_at,
+        "deletedAt": None,
+        "reportedCount": 0,
         "readAt": None,
         "starred": False,
         "replied": False,
         "createdAt": datetime.now(UTC).isoformat(),
     }
     saved = await append_message(clean, msg)
+    await append_audit_event(clean, "created", saved["id"])
     public_ornament = {
         "id": saved["id"],
         "seq": saved["seq"],
@@ -732,8 +777,8 @@ async def api_tree_report(handle: str, request: Request) -> JSONResponse:
     )
 
 
-@router.delete("/api/trees/{handle}/messages/{msg_id}")
-async def api_message_delete(handle: str, msg_id: str, request: Request) -> JSONResponse:
+@router.post("/api/trees/{handle}/messages/{msg_id}/reveal")
+async def api_message_reveal(handle: str, msg_id: str, request: Request) -> JSONResponse:
     ok_origin, err = assert_same_origin(request)
     if not ok_origin:
         return JSONResponse({"ok": False, "error": err}, status_code=403)
@@ -746,10 +791,138 @@ async def api_message_delete(handle: str, msg_id: str, request: Request) -> JSON
         token, meta.get("ownerTokenHash", ""), clean, meta.get("passwordHash", "")
     ):
         return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
+
+    msgs = await list_messages(clean)
+    target = next((m for m in msgs if m.get("id") == msg_id), None)
+    if not target:
+        return JSONResponse({"ok": False, "error": "Message not found."}, status_code=404)
+
+    if meta["config"].get("christmasLock"):
+        sealed, until_iso = _christmas_unlock_iso()
+        if sealed:
+            return JSONResponse(
+                {"ok": False, "error": f"Sealed until {until_iso}."},
+                status_code=403,
+                headers={"Cache-Control": "no-store"},
+            )
+
+    if target.get("oneTimeReveal") and target.get("revealedAt"):
+        return JSONResponse(
+            {"ok": False, "error": "This one-time letter has already been revealed and burned."},
+            status_code=410,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    body_text = target.get("body", "")
+    now_iso = datetime.now(UTC).isoformat()
+    patch: dict[str, Any] = {"readAt": target.get("readAt") or now_iso}
+    if target.get("oneTimeReveal"):
+        patch["revealedAt"] = now_iso
+        patch["body"] = ""
+    await update_message(clean, msg_id, patch)
+    await append_audit_event(clean, "revealed", msg_id)
+    return JSONResponse(
+        {
+            "ok": True,
+            "id": msg_id,
+            "body": body_text,
+            "oneTimeReveal": bool(target.get("oneTimeReveal")),
+            "revealedAt": now_iso,
+        },
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.post("/api/trees/{handle}/messages/{msg_id}/report")
+async def api_message_report(handle: str, msg_id: str, request: Request) -> JSONResponse:
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    ip_hash = get_client_ip_hash(request)
+    rl = await check_rate_limit(f"report:{ip_hash}:{clean}", 10, 600)
+    if not rl["allowed"]:
+        return JSONResponse({"ok": False, "error": "Too many reports."}, status_code=429)
+
+    msgs = await list_messages(clean)
+    target = next((m for m in msgs if m.get("id") == msg_id), None)
+    if not target:
+        return JSONResponse({"ok": False, "error": "Message not found."}, status_code=404)
+
+    count = int(target.get("reportedCount", 0)) + 1
+    patch: dict[str, Any] = {"reportedCount": count, "status": "hidden"}
+    await update_message(clean, msg_id, patch)
+    await append_audit_event(clean, "reported", msg_id)
+    return JSONResponse({"ok": True, "reported": True, "status": "hidden"}, headers={"Cache-Control": "no-store"})
+
+
+@router.delete("/api/trees/{handle}/messages/{msg_id}")
+async def api_message_delete(
+    handle: str, msg_id: str, request: Request, soft: bool = False
+) -> JSONResponse:
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    meta = await get_tree_meta(clean)
+    token = get_owner_token_from_request(request, clean)
+    if not meta or not verify_owner_token(
+        token, meta.get("ownerTokenHash", ""), clean, meta.get("passwordHash", "")
+    ):
+        return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
+
+    if soft:
+        updated = await update_message(clean, msg_id, {"deletedAt": datetime.now(UTC).isoformat()})
+        if not updated:
+            return JSONResponse({"ok": False, "error": "Message not found."}, status_code=404)
+        await append_audit_event(clean, "soft_deleted", msg_id)
+        return JSONResponse({"ok": True, "deleted": True, "soft": True}, headers={"Cache-Control": "no-store"})
+
     deleted = await delete_message(clean, msg_id)
     if not deleted:
         return JSONResponse({"ok": False, "error": "Message not found."}, status_code=404)
-    return JSONResponse({"ok": True, "deleted": True}, headers={"Cache-Control": "no-store"})
+    await append_audit_event(clean, "deleted", msg_id)
+    return JSONResponse({"ok": True, "deleted": True, "soft": False}, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/trees/{handle}/messages/{msg_id}/restore")
+async def api_message_restore(handle: str, msg_id: str, request: Request) -> JSONResponse:
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    meta = await get_tree_meta(clean)
+    token = get_owner_token_from_request(request, clean)
+    if not meta or not verify_owner_token(
+        token, meta.get("ownerTokenHash", ""), clean, meta.get("passwordHash", "")
+    ):
+        return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
+    updated = await update_message(clean, msg_id, {"deletedAt": None})
+    if not updated:
+        return JSONResponse({"ok": False, "error": "Message not found."}, status_code=404)
+    await append_audit_event(clean, "restored", msg_id)
+    return JSONResponse({"ok": True, "restored": True}, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/api/trees/{handle}/audit")
+async def api_tree_audit(handle: str, request: Request) -> JSONResponse:
+    clean = parse_handle(handle)
+    if not clean:
+        return JSONResponse({"ok": False, "error": "Tree not found."}, status_code=404)
+    meta = await get_tree_meta(clean)
+    token = get_owner_token_from_request(request, clean)
+    if not meta or not verify_owner_token(
+        token, meta.get("ownerTokenHash", ""), clean, meta.get("passwordHash", "")
+    ):
+        return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
+    events = await list_audit_events(clean)
+    return JSONResponse({"ok": True, "events": events}, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/api/trees/{handle}/supporter")

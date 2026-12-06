@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
 import io
 from typing import Any
 
@@ -8,21 +10,53 @@ from PIL import Image, ImageDraw, ImageFont
 
 from app.config import TREE_THEMES
 
+MAX_QR_BYTES = 512
 
-def generate_qr_matrix(value: str) -> dict[str, Any]:
-    """Generates a deterministic ECC-M QR matrix for the WebGL2 tree-to-QR morph."""
+
+def sign_share_token(handle: str, secret: str) -> str:
+    """Create a compact HMAC checksum token for share URL verification."""
+    return hmac.new(secret.encode("utf-8"), handle.encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+
+
+def verify_share_token(handle: str, token: str, secret: str) -> bool:
+    expected = sign_share_token(handle, secret)
+    return hmac.compare_digest(expected, str(token or ""))
+
+
+def generate_qr_matrix(
+    value: str,
+    *,
+    high_contrast: bool = False,
+    strict: bool = False,
+) -> dict[str, Any]:
+    """Generates a deterministic ECC-M (or ECC-H high-contrast) QR matrix with payload bounds."""
+    encoded = value.encode("utf-8")
+    if strict and len(encoded) > MAX_QR_BYTES:
+        raise ValueError(f"QR payload exceeds {MAX_QR_BYTES} bytes ({len(encoded)} bytes).")
+
+    ec_level = (
+        qrcode.constants.ERROR_CORRECT_H if high_contrast else qrcode.constants.ERROR_CORRECT_M
+    )
+    border = 4 if high_contrast else 0
     qr = qrcode.QRCode(
         version=None,
-        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        error_correction=ec_level,
         box_size=1,
-        border=0,
+        border=border,
     )
-    qr.add_data(value[:512])
+    qr.add_data(value[:MAX_QR_BYTES])
     qr.make(fit=True)
     mat = qr.get_matrix()
     size = len(mat)
     grid = [1 if cell else 0 for row in mat for cell in row]
-    return {"ok": True, "size": size, "grid": grid}
+    return {
+        "ok": True,
+        "size": size,
+        "grid": grid,
+        "border": border,
+        "ec": "H" if high_contrast else "M",
+        "colors": {"fg": "#000000", "bg": "#FFFFFF"} if high_contrast else None,
+    }
 
 
 def render_og_image_png(

@@ -282,6 +282,14 @@
     prev() { playTrack(trackIdx - 1); },
     setMode(m) { mode = m === "musicbox" ? "musicbox" : "carillon"; emit(); },
     playCue,
+    pauseForExport() {
+      const wasPlaying = playing;
+      if (playing) stop();
+      return wasPlaying;
+    },
+    resumeAfterExport() {
+      if (!playing) playTrack(trackIdx);
+    },
     getEnergy() {
       pulseEnergy *= 0.92;
       return pulseEnergy;

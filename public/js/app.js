@@ -693,17 +693,43 @@
       envHint.textContent = "🔒 Sealed until Christmas Day (Dec 25) — disable Christmas Lock in Settings to open early.";
       env3d.onclick = () => showToast("🔒 Sealed until Dec 25! Toggle Christmas Day Seal off in Settings to peek.");
     } else {
-      envHint.textContent = "Tap the crimson wax seal to unfold this letter";
-      const unfold = () => {
+      envHint.textContent = msg.oneTimePending
+        ? "One-time letter — tap the wax seal to reveal once"
+        : "Tap the crimson wax seal to unfold this letter";
+      const unfold = async () => {
         if (env3d.classList.contains("is-open")) return;
         env3d.classList.add("is-open");
         if (window.HohoAudio) window.HohoAudio.playCue("open");
+        let revealedBody = msg.body || "";
+        if (!isDemo && msg.oneTimePending) {
+          try {
+            const rr = await fetch(`/api/trees/${encodeURIComponent(state.handle)}/messages/${encodeURIComponent(msg.id)}/reveal`, {
+              method: "POST",
+            });
+            const rd = await rr.json();
+            if (rr.ok && rd.ok) {
+              revealedBody = rd.body || "";
+              msg.body = revealedBody;
+              msg.oneTimePending = false;
+              msg.revealedAt = rd.revealedAt;
+              msg.readAt = rd.revealedAt;
+              updateStudioUI();
+              renderMailList();
+            } else if (rr.status === 410) {
+              revealedBody = rd.error || "This one-time letter has already been revealed and burned.";
+            } else {
+              revealedBody = rd.error || "Could not reveal this letter right now.";
+            }
+          } catch (_) {
+            revealedBody = "Network error revealing one-time letter.";
+          }
+        }
         setTimeout(() => {
           envStage.hidden = true;
           $("letter-salutation").textContent = isDemo
             ? "Dear Holiday Friend,"
             : `Dear ${state.config.displayName || state.handle},`;
-          $("letter-body").textContent = msg.body || "";
+          $("letter-body").textContent = revealedBody;
           paper.hidden = false;
           actions.hidden = isDemo;
         }, 460);

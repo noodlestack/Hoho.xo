@@ -256,10 +256,12 @@
     );
   }
 
-  async function exportStoryLoopVideo(treeUrl, qrMatrix, theme, config) {
+  async function exportStoryLoopVideo(treeUrl, qrMatrix, theme, config, opts) {
     if (typeof MediaRecorder === "undefined" || !HTMLCanvasElement.prototype.captureStream) {
       return { status: "unsupported" };
     }
+    const signal = opts && opts.signal ? opts.signal : null;
+    if (signal && signal.aborted) return { status: "cancelled" };
     const candidates = [
       { mime: "video/mp4;codecs=avc1.42E01E", ext: "mp4" },
       { mime: "video/mp4", ext: "mp4" },
@@ -269,87 +271,111 @@
     const picked = candidates.find((c) => MediaRecorder.isTypeSupported(c.mime));
     if (!picked) return { status: "unsupported" };
 
-    const cardUrl = await renderInviteCard(treeUrl, qrMatrix, theme, config, "story");
-    const cardImg = await new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = reject;
-      img.src = cardUrl;
-    });
+    const audioWasPaused = window.HohoAudio && window.HohoAudio.pauseForExport
+      ? window.HohoAudio.pauseForExport()
+      : false;
+    let renderedFrames = 0;
 
-    const w = 1080, h = 1920, durationMs = 6600;
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    const cloud = window.HohoTreeRenderer.buildCloud(qrMatrix, config.handle || "video");
-    const ramp = theme.glyphRamp || "@#%O*+=:-.";
+    try {
+      const cardUrl = await renderInviteCard(treeUrl, qrMatrix, theme, config, "story");
+      const cardImg = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = cardUrl;
+      });
 
-    const stream = canvas.captureStream(30);
-    const chunks = [];
-    const rec = new MediaRecorder(stream, { mimeType: picked.mime, videoBitsPerSecond: 10_000_000 });
-    rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      const w = 1080, h = 1920, durationMs = 6600;
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      const cloud = window.HohoTreeRenderer.buildCloud(qrMatrix, config.handle || "video");
+      const ramp = theme.glyphRamp || "@#%O*+=:-.";
 
-    const done = new Promise((resolve) => {
-      rec.onstop = async () => {
-        const blob = new Blob(chunks, { type: picked.mime });
-        const out = await shareOrDownloadBlob(
-          blob,
-          `hoho-xo-${config.handle || "tree"}-story-loop.${picked.ext}`,
-          picked.mime,
-          `Hoho.xo Tree Story (@${config.handle || "tree"})`,
-          treeUrl
-        );
-        resolve({ status: out, ext: picked.ext });
-      };
-      rec.onerror = () => resolve({ status: "failed" });
-    });
+      const stream = canvas.captureStream(30);
+      const chunks = [];
+      const rec = new MediaRecorder(stream, { mimeType: picked.mime, videoBitsPerSecond: 10_000_000 });
+      rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
 
-    rec.start();
-    const t0 = performance.now();
-    const step = (now) => {
-      const elapsed = now - t0;
-      const t = elapsed / 1000;
-      const grow = Math.min(1, t / 1.65);
-      const qrMorph = t < 3.65 ? 0 : Math.min(1, (t - 3.65) / 1.05);
-      const fadeCard = t < 4.4 ? 0 : t < 4.9 ? (t - 4.4) / 0.5 : t > 6.15 ? Math.max(0, (6.6 - t) / 0.45) : 1;
+      const done = new Promise((resolve) => {
+        rec.onstop = async () => {
+          if (signal && signal.aborted) {
+            resolve({ status: "cancelled" });
+            return;
+          }
+          if (renderedFrames < 1 || chunks.length === 0) {
+            resolve({ status: "failed", reason: "No frames captured" });
+            return;
+          }
+          const blob = new Blob(chunks, { type: picked.mime });
+          const out = await shareOrDownloadBlob(
+            blob,
+            `hoho-xo-${config.handle || "tree"}-story-loop.${picked.ext}`,
+            picked.mime,
+            `Hoho.xo Tree Story (@${config.handle || "tree"})`,
+            treeUrl
+          );
+          resolve({ status: out, ext: picked.ext, frames: renderedFrames });
+        };
+        rec.onerror = () => resolve({ status: "failed" });
+      });
 
-      if (fadeCard < 1) {
-        ctx.fillStyle = "#06080D";
-        ctx.fillRect(0, 0, w, h);
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = theme.swatch;
-        ctx.font = '700 24px "JetBrains Mono", monospace';
-        ctx.fillText(`@${(config.handle || "tree").toUpperCase()} · HOHO.XO`, w / 2, 224);
-
-        const cosA = Math.cos(t * 0.72), sinA = Math.sin(t * 0.72);
-        ctx.font = '600 20px "JetBrains Mono", monospace';
-        for (let i = 0; i < cloud.length; i += 2) {
-          const p = cloud[i];
-          const hn = p.y / window.HohoTreeRenderer.TREE_HEIGHT;
-          if (hn > grow) continue;
-          const rx = p.x * cosA - p.z * sinA;
-          const tx = w * 0.5 + (rx / window.HohoTreeRenderer.TREE_BASE_RADIUS) * 350;
-          const ty = 1320 - hn * 840;
-          const qx = w * 0.5 + p.qrX * 240;
-          const qy = 820 + p.qrZ * 240;
-          const m = Math.max(0, Math.min(1, qrMorph * 1.3 - p.qrR * 0.3));
-          ctx.fillStyle = m > 0.72 ? theme.qrDark : p.kind === "light" ? theme.lights[p.lightIdx % 4] : theme.foliage[p.shade];
-          ctx.fillText(p.kind === "light" ? "✦" : ramp[p.glyphIdx % ramp.length] || "*", tx + (qx - tx) * m, ty + (qy - ty) * m);
+      rec.start();
+      const t0 = performance.now();
+      const step = (now) => {
+        if (signal && signal.aborted) {
+          if (rec.state === "recording") rec.stop();
+          return;
         }
+        renderedFrames += 1;
+        const elapsed = now - t0;
+        const t = elapsed / 1000;
+        const grow = Math.min(1, t / 1.65);
+        const qrMorph = t < 3.65 ? 0 : Math.min(1, (t - 3.65) / 1.05);
+        const fadeCard = t < 4.4 ? 0 : t < 4.9 ? (t - 4.4) / 0.5 : t > 6.15 ? Math.max(0, (6.6 - t) / 0.45) : 1;
+
+        if (fadeCard < 1) {
+          ctx.fillStyle = "#06080D";
+          ctx.fillRect(0, 0, w, h);
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = theme.swatch;
+          ctx.font = '700 24px "JetBrains Mono", monospace';
+          ctx.fillText(`@${(config.handle || "tree").toUpperCase()} · HOHO.XO`, w / 2, 224);
+
+          const cosA = Math.cos(t * 0.72), sinA = Math.sin(t * 0.72);
+          ctx.font = '600 20px "JetBrains Mono", monospace';
+          for (let i = 0; i < cloud.length; i += 2) {
+            const p = cloud[i];
+            const hn = p.y / window.HohoTreeRenderer.TREE_HEIGHT;
+            if (hn > grow) continue;
+            const rx = p.x * cosA - p.z * sinA;
+            const tx = w * 0.5 + (rx / window.HohoTreeRenderer.TREE_BASE_RADIUS) * 350;
+            const ty = 1320 - hn * 840;
+            const qx = w * 0.5 + p.qrX * 240;
+            const qy = 820 + p.qrZ * 240;
+            const m = Math.max(0, Math.min(1, qrMorph * 1.3 - p.qrR * 0.3));
+            ctx.fillStyle = m > 0.72 ? theme.qrDark : p.kind === "light" ? theme.lights[p.lightIdx % 4] : theme.foliage[p.shade];
+            ctx.fillText(p.kind === "light" ? "✦" : ramp[p.glyphIdx % ramp.length] || "*", tx + (qx - tx) * m, ty + (qy - ty) * m);
+          }
+        }
+        if (fadeCard > 0) {
+          ctx.save();
+          ctx.globalAlpha = fadeCard;
+          ctx.drawImage(cardImg, 0, 0, w, h);
+          ctx.restore();
+        }
+        if (elapsed < durationMs) requestAnimationFrame(step);
+        else if (rec.state === "recording") rec.stop();
+      };
+      requestAnimationFrame(step);
+      return await done;
+    } finally {
+      if (audioWasPaused && window.HohoAudio && window.HohoAudio.resumeAfterExport) {
+        window.HohoAudio.resumeAfterExport();
       }
-      if (fadeCard > 0) {
-        ctx.save();
-        ctx.globalAlpha = fadeCard;
-        ctx.drawImage(cardImg, 0, 0, w, h);
-        ctx.restore();
-      }
-      if (elapsed < durationMs) requestAnimationFrame(step);
-      else if (rec.state === "recording") rec.stop();
-    };
-    requestAnimationFrame(step);
-    return done;
+    }
   }
 
   function downloadDataUrl(url, filename) {
