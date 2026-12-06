@@ -225,6 +225,32 @@ def main() -> None:
 
     # 4K vertical promo poster
     _render_card(ASSETS / "promo" / "poster-4k.png", 2160, 3840, "3D ASCII Holiday Tree · Secret Letters · 4K")
+
+    # Ko-fi / GitHub 512x512 square avatar PNG
+    av = Image.new("RGB", (512, 512), NIGHT)
+    av_draw = ImageDraw.Draw(av)
+    av_draw.rounded_rectangle([16, 16, 496, 496], radius=96, outline=GOLD, width=6)
+    _draw_ascii_tree(av_draw, 256, 118, 256, 20)
+    av_draw.text((256, 444), "HOHO.XO", fill=GOLD, font=_font(30, mono=True), anchor="mm")
+    av.save(ASSETS / "brand" / "avatar-512.png", format="PNG", optimize=True)
+
+    # Ko-fi 1600x400 header cover banner PNG
+    cov = Image.new("RGB", (1600, 400), NIGHT)
+    cov_draw = ImageDraw.Draw(cov)
+    cov_draw.rounded_rectangle([18, 18, 1582, 382], radius=28, outline=(52, 62, 84), width=3)
+    _draw_ascii_tree(cov_draw, 250, 74, 240, 16)
+    _draw_ascii_tree(cov_draw, 1350, 74, 240, 16)
+    cov_draw.text((800, 116), "HOHO.XO · CHRISTMAS 2026", fill=GOLD, font=_font(24, mono=True), anchor="mm")
+    cov_draw.text((800, 192), "Plant your 3D ASCII holiday tree", fill=TEXT, font=_font(56), anchor="mm")
+    cov_draw.text(
+        (800, 268),
+        "Share one QR or bio link · Unfold secret letters on Christmas",
+        fill=MUTED,
+        font=_font(24, mono=True),
+        anchor="mm",
+    )
+    cov_draw.text((800, 326), "hoho-xo.vercel.app", fill=LEAF_HI, font=_font(22, mono=True), anchor="mm")
+    cov.save(ASSETS / "brand" / "kofi-cover.png", format="PNG", optimize=True)
     print("Generated brand and social assets successfully.")
 
 
