@@ -27,11 +27,18 @@ def get_session_signing_secret() -> str:
         val = os.environ.get(key, "").strip()
         if val:
             return val
+    if is_production_runtime():
+        raise RuntimeError("Missing HOHO_SESSION_SECRET / BETTER_AUTH_SECRET in production.")
     return "hoho-xo-dev-session-secret"
 
 
 def get_ip_salt() -> str:
-    return os.environ.get("HOHO_IP_SALT", "").strip() or "hoho-xo-dev-ip-salt"
+    val = os.environ.get("HOHO_IP_SALT", "").strip() or os.environ.get("BETTER_AUTH_SECRET", "").strip()
+    if val:
+        return val
+    if is_production_runtime():
+        raise RuntimeError("Missing HOHO_IP_SALT in production.")
+    return "hoho-xo-dev-ip-salt"
 
 
 def generate_owner_token() -> str:
@@ -152,6 +159,19 @@ def clear_owner_cookie(response: Any, handle: str) -> None:
         )
 
 
+def clear_all_owner_cookies(request: Request, response: Any) -> None:
+    secure = is_production_runtime()
+    for key in list(request.cookies.keys()):
+        if key.startswith(OWNER_COOKIE_PREFIX) or key.startswith(f"__Host-{OWNER_COOKIE_PREFIX}"):
+            response.delete_cookie(
+                key=key,
+                path="/",
+                httponly=True,
+                secure=secure if key.startswith("__Host-") else False,
+                samesite="lax",
+            )
+
+
 def assert_same_origin(request: Request) -> tuple[bool, str | None]:
     origin = request.headers.get("origin") or ""
     referer = request.headers.get("referer") or ""
@@ -182,18 +202,21 @@ def get_client_ip_hash(request: Request) -> str:
     proxy_mode = os.environ.get("HOHO_TRUSTED_PROXY", "none").strip().lower()
     raw_ip = "unknown"
     if proxy_mode == "cloudflare":
-        raw_ip = request.headers.get("cf-connecting-ip", "").strip() or "unknown"
+        raw_ip = request.headers.get("cf-connecting-ip", "").strip() or (
+            request.client.host if request.client else "unknown"
+        )
     elif proxy_mode == "vercel" or os.environ.get("VERCEL") == "1":
         raw_ip = (
             request.headers.get("x-vercel-forwarded-for", "").split(",")[0].strip()
-            or request.headers.get("x-forwarded-for", "").split(",")[0].strip()
             or (request.client.host if request.client else "unknown")
         )
-    else:
+    elif proxy_mode == "xff":
         raw_ip = (
             request.headers.get("x-forwarded-for", "").split(",")[0].strip()
             or (request.client.host if request.client else "unknown")
         )
+    else:
+        raw_ip = request.client.host if request.client else "unknown"
     return hmac.new(
         get_ip_salt().encode("utf-8"),
         raw_ip.encode("utf-8"),

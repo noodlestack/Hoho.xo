@@ -381,6 +381,7 @@ async def delete_tree_and_data(handle: str) -> bool:
             ["DEL", _tree_key(handle)],
             ["DEL", _msg_ids_key(handle)],
             ["DEL", _push_key(handle)],
+            ["DEL", f"{KEY_PREFIX}:audit:{handle}"],
         ]
         for mid in ids:
             cmds.append(["DEL", _msg_key(handle, mid)])
@@ -394,6 +395,7 @@ async def delete_tree_and_data(handle: str) -> bool:
         db = _read_local_db()
         db.get("trees", {}).pop(handle, None)
         db.get("messages", {}).pop(handle, None)
+        db.get("audit", {}).pop(handle, None)
         for b in bindings:
             key = f"{b.get('provider')}:{b.get('subjectHash')}"
             if key in db.get("oauth", {}):

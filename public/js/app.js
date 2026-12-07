@@ -189,6 +189,8 @@
     const activeOrnaments =
       state.mode === "studio" && !state.authenticated ? DEMO_LETTERS : state.ornaments;
     syncAccessibleOrnaments(activeOrnaments);
+    renderer.setTopper(state.config.topper || "star");
+    renderer.setShape(state.config.shape || "classic");
     renderer.setState({
       themeId: state.config.themeId || "fairy",
       scenery: state.config.scenery || "aurora",
@@ -437,27 +439,38 @@
     } catch (_) {}
   }
 
-  // Christmas Day Live Countdown
+  // Christmas Day Live Countdown (celebrates all day Dec 25, then automatically counts down to next Christmas!)
   function formatChristmasCountdown() {
     const now = new Date();
-    const yr = now.getMonth() === 11 && now.getDate() > 25 ? now.getFullYear() + 1 : now.getFullYear();
-    const target = new Date(Date.UTC(yr, 11, 25, 0, 0, 0));
+    const mNow = now.getMonth();
+    const dNow = now.getDate();
+    if (mNow === 11 && dNow === 25) {
+      return "🎄 Merry Christmas! Letters are ready";
+    }
+    const targetYear = mNow === 11 && dNow > 25 ? now.getFullYear() + 1 : now.getFullYear();
+    const target = new Date(targetYear, 11, 25, 0, 0, 0);
     const diff = target.getTime() - now.getTime();
-    if (diff <= 0) return "✦ Merry Christmas! Letters are ready to unwrap";
+    if (diff <= 0) return "🎄 Merry Christmas! Letters are ready";
     const d = Math.floor(diff / 86400000);
     const h = Math.floor((diff % 86400000) / 3600000);
     const m = Math.floor((diff % 3600000) / 60000);
     const s = Math.floor((diff % 60000) / 1000);
-    return `✦ ${d}d ${h}h ${m}m ${s}s until Christmas`;
+    return targetYear > now.getFullYear()
+      ? `✦ ${d}d ${h}h ${m}m until Christmas ${targetYear}`
+      : `✦ ${d}d ${h}h ${m}m ${s}s until Christmas`;
   }
 
-  setInterval(() => {
+  function updateCountdownPills() {
     const text = formatChristmasCountdown();
+    const hc = $("header-countdown");
+    if (hc) hc.textContent = text;
     const cp = $("countdown-pill");
     if (cp) cp.textContent = state.config.christmasLock ? `🔒 Sealed · ${text}` : text;
     const vcp = $("visitor-countdown-pill");
     if (vcp) vcp.textContent = `🔒 Sealed · ${text}`;
-  }, 1000);
+  }
+  updateCountdownPills();
+  setInterval(updateCountdownPills, 1000);
 
   // Header & Stage Controls
   document.querySelectorAll(".view-tab").forEach((b) => {
@@ -594,7 +607,7 @@
     if (e.key === "Tab" && activeModalId) {
       const modal = $(activeModalId);
       if (!modal || modal.hidden) return;
-      const items = Array.from(modal.querySelectorAll('a[href], button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), [tabindex="0"]'))
+      const items = Array.from(modal.querySelectorAll('a[href], button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), select:not([disabled]):not([hidden]), iframe, [tabindex="0"]'))
         .filter((node) => node.offsetParent !== null);
       if (!items.length) return;
       const first = items[0], last = items[items.length - 1];
@@ -612,6 +625,7 @@
   if ($("btn-more-open")) $("btn-more-open").addEventListener("click", () => openModal("more-modal"));
   if ($("btn-more-zoom-in")) $("btn-more-zoom-in").addEventListener("click", () => renderer.setZoom(renderer.zoom + 0.18));
   if ($("btn-more-zoom-out")) $("btn-more-zoom-out").addEventListener("click", () => renderer.setZoom(renderer.zoom - 0.18));
+  if ($("btn-more-qr")) $("btn-more-qr").addEventListener("click", () => { closeModal("more-modal"); setViewMode(state.viewMode === "qr" ? "front" : "qr"); });
   if ($("btn-more-reset")) $("btn-more-reset").addEventListener("click", () => { renderer.resetCamera(); closeModal("more-modal"); });
   if ($("btn-more-explode")) $("btn-more-explode").addEventListener("click", () => { closeModal("more-modal"); renderer.triggerExplode(); showToast("Tree scattered — reassembling"); });
   if ($("btn-more-fireworks")) $("btn-more-fireworks").addEventListener("click", () => { closeModal("more-modal"); renderer.launchRocketFirework(renderer.cssW * 0.4, renderer.cssH * 0.24); renderer.launchRocketFirework(renderer.cssW * 0.65, renderer.cssH * 0.2); if (window.HohoAudio) window.HohoAudio.playCue("firework"); });
@@ -876,9 +890,25 @@
       $("btn-letter-handwriting").textContent = "Handwriting";
     }
 
+    const isBurned = !isDemo && (msg.oneTimeConsumed || (msg.oneTimeReveal && !msg.oneTimePending && !msg.body));
     if (!isDemo && msg.sealed) {
       envHint.textContent = "🔒 Sealed until Christmas Day (Dec 25) — disable Christmas Lock in Settings to open early.";
       env3d.onclick = () => showToast("🔒 Sealed until Dec 25! Toggle Christmas Day Seal off in Settings to peek.");
+      env3d.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          showToast("🔒 Sealed until Dec 25! Toggle Christmas Day Seal off in Settings to peek.");
+        }
+      };
+    } else if (isBurned) {
+      envStage.hidden = true;
+      $("letter-salutation").textContent = "🔥 One-Time Letter Burned";
+      $("letter-body").textContent = "This one-time holiday letter was already opened once and has been permanently burned for privacy.";
+      if ($("letter-signoff")) $("letter-signoff").textContent = "— Hoho.xo Privacy Seal";
+      paper.hidden = false;
+      actions.hidden = true;
+      env3d.onclick = null;
+      env3d.onkeydown = null;
     } else {
       envHint.textContent = msg.oneTimePending
         ? "One-time letter — tap the wax seal to reveal once"
@@ -1084,6 +1114,39 @@
       });
     }
 
+    if ($("btn-copy-invite")) {
+      $("btn-copy-invite").addEventListener("click", async () => {
+        const code = state.config.inviteCode || "";
+        if (!code) { showToast("Click Rotate to generate an invite code first"); return; }
+        try {
+          await navigator.clipboard.writeText(code);
+          showToast(`Invite code ${code} copied`);
+        } catch (_) {
+          showToast(`Invite code: ${code}`);
+        }
+      });
+    }
+
+    document.querySelectorAll("[data-topper]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const topper = b.dataset.topper;
+        state.config.topper = topper;
+        document.querySelectorAll("[data-topper]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.topper === topper)));
+        syncRenderer();
+        patchTreeConfig({ topper });
+      });
+    });
+
+    document.querySelectorAll("[data-shape]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const shape = b.dataset.shape;
+        state.config.shape = shape;
+        document.querySelectorAll("[data-shape]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.shape === shape)));
+        syncRenderer();
+        patchTreeConfig({ shape });
+      });
+    });
+
     if ($("btn-rotate-invite")) {
       $("btn-rotate-invite").addEventListener("click", async () => {
         try {
@@ -1217,7 +1280,11 @@
       });
     }
     if ($("btn-letter-print")) {
-      $("btn-letter-print").addEventListener("click", () => window.print());
+      $("btn-letter-print").addEventListener("click", () => {
+        document.body.classList.add("is-printing-letter");
+        window.print();
+        setTimeout(() => document.body.classList.remove("is-printing-letter"), 400);
+      });
     }
     if ($("btn-letter-delete")) {
       $("btn-letter-delete").addEventListener("click", async () => {
@@ -1443,7 +1510,13 @@
     }
 
     setScenery(state.config.scenery || "aurora", false);
-    if (state.config.spotifyUrl) importSpotifyUrl(state.config.spotifyUrl, false);
+    if (state.config.spotifyUrl) {
+      importSpotifyUrl(state.config.spotifyUrl, false);
+    } else {
+      if ($("spotify-iframe")) $("spotify-iframe").src = "about:blank";
+      if ($("spotify-embed-wrap")) $("spotify-embed-wrap").hidden = true;
+      if ($("spotify-pill-label")) $("spotify-pill-label").textContent = "Spotify";
+    }
     // Invalidate any pre-login landing QR so QR ALWAYS points to this owner's /t/{handle} inbox!
     state.qrMatrix = null;
     updateStudioUI();
@@ -1475,6 +1548,12 @@
 
     document.querySelectorAll(".theme-chip").forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.themeId === c.themeId));
+    });
+    document.querySelectorAll("[data-topper]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.topper === (c.topper || "star")));
+    });
+    document.querySelectorAll("[data-shape]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.shape === (c.shape || "classic")));
     });
     $("opt-snow").checked = c.showSnow !== false;
     $("opt-garland").checked = c.showGarland !== false;

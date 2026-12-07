@@ -16,16 +16,22 @@
     <meta name="google-site-verification" content="{{ google_verification }}" />
     {% endif %}
     {% if ga_measurement_id %}
-    <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga_measurement_id }}"></script>
     <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', '{{ ga_measurement_id }}', {
-        anonymize_ip: true,
-        allow_google_signals: false,
-        allow_ad_personalization_signals: false
-      });
+      if (!navigator.globalPrivacyControl) {
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id={{ ga_measurement_id }}';
+        document.head.appendChild(s);
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        window.gtag = gtag;
+        gtag('js', new Date());
+        gtag('config', '{{ ga_measurement_id }}', {
+          anonymize_ip: true,
+          allow_google_signals: false,
+          allow_ad_personalization_signals: false
+        });
+      }
     </script>
     {% endif %}
     <link rel="canonical" href="{{ canonical_url }}" />
@@ -53,7 +59,7 @@
         "@type": "WebApplication",
         "name": "Hoho.xo",
         "url": "{{ canonical_url }}",
-        "description": "{{ description }}",
+        "description": {{ description | tojson }},
         "applicationCategory": "SocialNetworkingApplication",
         "operatingSystem": "Web",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },

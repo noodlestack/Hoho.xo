@@ -21,6 +21,7 @@ from app.config import (
     WAX_SEAL_IDS,
     default_tree_config,
     get_kofi_url,
+    get_site_origin,
     parse_handle,
     parse_spotify_url,
     sanitize_config_patch,
@@ -162,10 +163,25 @@ async def api_health() -> JSONResponse:
 
 @router.get("/api/qr")
 async def api_qr(
+    request: Request,
     url: str = "https://hoho-xo.vercel.app",
     high_contrast: bool = False,
     strict: bool = True,
 ) -> JSONResponse:
+    ip_hash = get_client_ip_hash(request)
+    rl = await check_rate_limit(f"qr:{ip_hash}", limit=60, window_sec=60)
+    if not rl["allowed"]:
+        return JSONResponse({"ok": False, "error": "Too many QR requests."}, status_code=429)
+    from urllib.parse import urlparse
+
+    parsed = urlparse(url.strip())
+    site_host = urlparse(get_site_origin()).netloc.lower()
+    allowed_hosts = {site_host, "hoho-xo.vercel.app", "localhost", "127.0.0.1", "testserver"}
+    if parsed.scheme not in ("http", "https") or (parsed.hostname or "").lower() not in allowed_hosts:
+        return JSONResponse(
+            {"ok": False, "error": "QR endpoint only encodes Hoho.xo links."},
+            status_code=400,
+        )
     try:
         mat = generate_qr_matrix(url, high_contrast=high_contrast, strict=strict)
     except ValueError as exc:
@@ -177,7 +193,11 @@ async def api_qr(
 
 
 @router.get("/api/spotify/oembed")
-async def api_spotify_oembed(url: str = "") -> JSONResponse:
+async def api_spotify_oembed(request: Request, url: str = "") -> JSONResponse:
+    ip_hash = get_client_ip_hash(request)
+    rl = await check_rate_limit(f"spotify:{ip_hash}", limit=30, window_sec=60)
+    if not rl["allowed"]:
+        return JSONResponse({"ok": False, "error": "Too many Spotify lookups."}, status_code=429)
     parsed = parse_spotify_url(url)
     if not parsed:
         return JSONResponse(
@@ -223,12 +243,25 @@ async def api_logout(request: Request) -> JSONResponse:
         return JSONResponse({"ok": False, "error": err}, status_code=403)
     try:
         body = await request.json()
+        if not isinstance(body, dict):
+            body = {}
     except Exception:
         body = {}
     clean = parse_handle(body.get("handle"))
     res = JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
     if clean:
         clear_owner_cookie(res, clean)
+    from app.oauth import OAUTH_SESSION_COOKIE
+    from app.security import clear_all_owner_cookies
+
+    clear_all_owner_cookies(request, res)
+    res.delete_cookie(
+        OAUTH_SESSION_COOKIE,
+        path="/",
+        httponly=True,
+        secure=is_production_runtime(),
+        samesite="lax",
+    )
     return res
 
 
@@ -306,7 +339,7 @@ async def api_trees_post(request: Request) -> JSONResponse:
                         handle, existing["ownerTokenHash"], pw_hash
                     )
                 raw_msgs = await list_messages(handle)
-                msgs, _, _ = _apply_christmas_lock(existing["config"], raw_msgs)
+                msgs, sealed, sealed_until = _apply_christmas_lock(existing["config"], raw_msgs)
                 res = JSONResponse(
                     {
                         "ok": True,
@@ -318,6 +351,8 @@ async def api_trees_post(request: Request) -> JSONResponse:
                         ],
                         "config": existing["config"],
                         "messages": msgs,
+                        "sealed": sealed,
+                        "sealedUntil": sealed_until,
                     },
                     headers={"Cache-Control": "no-store"},
                 )
@@ -369,7 +404,7 @@ async def api_trees_post(request: Request) -> JSONResponse:
             handle, existing["ownerTokenHash"], existing.get("passwordHash", "")
         )
         raw_msgs = await list_messages(handle)
-        msgs, _, _ = _apply_christmas_lock(existing["config"], raw_msgs)
+        msgs, sealed, sealed_until = _apply_christmas_lock(existing["config"], raw_msgs)
         res = JSONResponse(
             {
                 "ok": True,
@@ -379,6 +414,8 @@ async def api_trees_post(request: Request) -> JSONResponse:
                 "linkedProviders": [b["provider"] for b in existing.get("oauthBindings", [])],
                 "config": existing["config"],
                 "messages": msgs,
+                "sealed": sealed,
+                "sealedUntil": sealed_until,
             },
             headers={"Cache-Control": "no-store"},
         )
@@ -926,10 +963,11 @@ async def api_message_report(handle: str, msg_id: str, request: Request) -> JSON
         return JSONResponse({"ok": False, "error": "Message not found."}, status_code=404)
 
     count = int(target.get("reportedCount", 0)) + 1
-    patch: dict[str, Any] = {"reportedCount": count, "status": "hidden"}
+    new_status = "hidden" if count >= 3 else "flagged"
+    patch: dict[str, Any] = {"reportedCount": count, "status": new_status}
     await update_message(clean, msg_id, patch)
     await append_audit_event(clean, "reported", msg_id)
-    return JSONResponse({"ok": True, "reported": True, "status": "hidden"}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"ok": True, "reported": True, "status": new_status}, headers={"Cache-Control": "no-store"})
 
 
 @router.delete("/api/trees/{handle}/messages/{msg_id}")
@@ -1013,11 +1051,21 @@ async def api_supporter_post(handle: str, request: Request) -> JSONResponse:
         token, meta.get("ownerTokenHash", ""), clean, meta.get("passwordHash", "")
     ):
         return JSONResponse({"ok": False, "error": "Owner authentication required."}, status_code=401)
-    body = await request.json()
+    ip_hash = get_client_ip_hash(request)
+    rl = await check_rate_limit(f"supporter:{ip_hash}", limit=15, window_sec=600)
+    if not rl["allowed"]:
+        return JSONResponse({"ok": False, "error": "Too many attempts."}, status_code=429)
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise ValueError("not dict")
+    except Exception:
+        return JSONResponse({"ok": False, "error": "Invalid JSON payload."}, status_code=400)
     code = str(body.get("code") or "").strip().upper()
+    default_codes = "" if is_production_runtime() else "HOHO-STAR-2026"
     valid_codes = {
         c.strip().upper()
-        for c in os.environ.get("HOHO_SUPPORTER_CODES", "HOHO-STAR-2026").split(",")
+        for c in os.environ.get("HOHO_SUPPORTER_CODES", default_codes).split(",")
         if c.strip()
     }
     if not code or code not in valid_codes:

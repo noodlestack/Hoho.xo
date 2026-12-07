@@ -143,22 +143,10 @@ async def oauth_status(request: Request) -> JSONResponse:
     )
 
 
-@router.post("/api/auth/sign-in/social")
-async def start_google_signin(request: Request) -> JSONResponse:
-    ok_origin, err = assert_same_origin(request)
-    if not ok_origin:
-        return JSONResponse({"ok": False, "error": err}, status_code=403)
-    if not is_google_auth_configured():
-        return JSONResponse(
-            {"ok": False, "error": "Google Sign-In is not configured on this server."},
-            status_code=503,
-            headers={"Cache-Control": "no-store"},
-        )
-
-    body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
-    callback_url = str(body.get("callbackURL") or "/")
-    if not callback_url.startswith("/") or callback_url.startswith("//"):
-        callback_url = "/"
+def _build_google_auth_redirect(request: Request, callback_url: str) -> tuple[str, str]:
+    clean_cb = str(callback_url or "/")
+    if not clean_cb.startswith("/") or clean_cb.startswith("//"):
+        clean_cb = "/"
 
     state = secrets.token_urlsafe(24)
     verifier = secrets.token_urlsafe(48)
@@ -189,11 +177,54 @@ async def start_google_signin(request: Request) -> JSONResponse:
         {
             "state": state,
             "verifier": verifier,
-            "callback": callback_url,
+            "callback": clean_cb,
             "redirect_uri": redirect_uri,
             "exp": time.time() + 600,
         }
     )
+    return auth_url, state_cookie
+
+
+@router.get("/api/auth/google/start")
+async def start_google_signin_get(request: Request, callbackURL: str = "/") -> RedirectResponse:
+    if not is_google_auth_configured():
+        return RedirectResponse("/?oauth_error=not_configured", status_code=302)
+    auth_url, state_cookie = _build_google_auth_redirect(request, callbackURL)
+    res = RedirectResponse(auth_url, status_code=302)
+    res.headers["Cache-Control"] = "no-store"
+    res.set_cookie(
+        key=OAUTH_STATE_COOKIE,
+        value=state_cookie,
+        max_age=600,
+        httponly=True,
+        secure=is_production_runtime(),
+        samesite="lax",
+        path="/",
+    )
+    return res
+
+
+@router.post("/api/auth/sign-in/social")
+async def start_google_signin(request: Request) -> JSONResponse:
+    ok_origin, err = assert_same_origin(request)
+    if not ok_origin:
+        return JSONResponse({"ok": False, "error": err}, status_code=403)
+    if not is_google_auth_configured():
+        return JSONResponse(
+            {"ok": False, "error": "Google Sign-In is not configured on this server."},
+            status_code=503,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    body: dict[str, Any] = {}
+    if request.headers.get("content-type", "").startswith("application/json"):
+        try:
+            raw = await request.json()
+            if isinstance(raw, dict):
+                body = raw
+        except Exception:
+            return JSONResponse({"ok": False, "error": "Invalid JSON payload."}, status_code=400)
+    auth_url, state_cookie = _build_google_auth_redirect(request, str(body.get("callbackURL") or "/"))
     res = JSONResponse(
         {"ok": True, "url": auth_url, "redirect": True},
         headers={"Cache-Control": "no-store"},
@@ -238,12 +269,21 @@ async def google_oauth_callback(
             token_json = token_res.json()
 
             sub = ""
+            expected_cid = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
             id_token = str(token_json.get("id_token", ""))
             if id_token.count(".") == 2:
                 seg = id_token.split(".")[1]
                 seg += "=" * (-len(seg) % 4)
                 claims = json.loads(base64.urlsafe_b64decode(seg).decode("utf-8"))
-                sub = str(claims.get("sub", "")).strip()
+                iss = str(claims.get("iss", ""))
+                aud = str(claims.get("aud", ""))
+                exp = float(claims.get("exp", 0) or 0)
+                if (
+                    iss in ("https://accounts.google.com", "accounts.google.com")
+                    and (not expected_cid or aud == expected_cid)
+                    and exp > time.time() - 60
+                ):
+                    sub = str(claims.get("sub", "")).strip()
 
             if not sub and token_json.get("access_token"):
                 info_res = await client.get(
@@ -273,7 +313,13 @@ async def google_oauth_callback(
         }
     )
     redirect = RedirectResponse(callback_dest, status_code=302)
-    redirect.delete_cookie(OAUTH_STATE_COOKIE, path="/")
+    redirect.delete_cookie(
+        OAUTH_STATE_COOKIE,
+        path="/",
+        httponly=True,
+        secure=is_production_runtime(),
+        samesite="lax",
+    )
     redirect.set_cookie(
         key=OAUTH_SESSION_COOKIE,
         value=session_val,
@@ -292,7 +338,13 @@ async def oauth_sign_out(request: Request) -> JSONResponse:
     if not ok_origin:
         return JSONResponse({"ok": False, "error": err}, status_code=403)
     res = JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
-    res.delete_cookie(OAUTH_SESSION_COOKIE, path="/")
+    res.delete_cookie(
+        OAUTH_SESSION_COOKIE,
+        path="/",
+        httponly=True,
+        secure=is_production_runtime(),
+        samesite="lax",
+    )
     return res
 
 
@@ -312,7 +364,12 @@ async def oauth_trees_action(request: Request) -> JSONResponse:
             headers={"Cache-Control": "no-store"},
         )
 
-    body = await request.json()
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise ValueError("not dict")
+    except Exception:
+        return JSONResponse({"ok": False, "error": "Invalid JSON payload."}, status_code=400)
     action = str(body.get("action", ""))
     handle = parse_handle(body.get("handle"))
     if not handle:
@@ -336,7 +393,10 @@ async def oauth_trees_action(request: Request) -> JSONResponse:
                 status_code=401,
                 headers={"Cache-Control": "no-store"},
             )
-        msgs = await list_messages(handle)
+        from app.routes_api import _apply_christmas_lock
+
+        raw_msgs = await list_messages(handle)
+        msgs, sealed, sealed_until = _apply_christmas_lock(meta["config"], raw_msgs)
         sess = derive_owner_session_token(
             handle, meta["ownerTokenHash"], meta.get("passwordHash", "")
         )
@@ -349,6 +409,8 @@ async def oauth_trees_action(request: Request) -> JSONResponse:
                 "linkedProviders": [b["provider"] for b in meta.get("oauthBindings", [])],
                 "config": meta["config"],
                 "messages": msgs,
+                "sealed": sealed,
+                "sealedUntil": sealed_until,
             },
             headers={"Cache-Control": "no-store"},
         )

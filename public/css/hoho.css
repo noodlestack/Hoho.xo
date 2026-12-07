@@ -1036,12 +1036,34 @@ canvas.tree-canvas {
   margin: 0 0 8px; font-family: var(--font-mono); font-size: 0.9rem; line-height: 1.25; color: var(--accent);
 }
 @media print {
-  body * { visibility: hidden !important; }
-  #letter-paper, #letter-paper * { visibility: visible !important; }
-  #letter-paper {
+  body.is-printing-letter * { visibility: hidden !important; }
+  body.is-printing-letter #letter-paper,
+  body.is-printing-letter #letter-paper * { visibility: visible !important; }
+  body.is-printing-letter #letter-paper {
     position: fixed !important; inset: 24px !important; box-shadow: none !important;
     border-radius: 0 !important;
   }
+}
+
+.header-countdown {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px; border-radius: var(--radius-pill);
+  border: 1px solid rgba(245, 196, 81, 0.28);
+  background: rgba(15, 19, 30, 0.72);
+  color: var(--accent); font-size: 0.74rem; font-weight: 600;
+  white-space: nowrap;
+}
+.visitor-tree-h1 {
+  margin: 0; font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; line-height: 1.2; color: var(--text);
+}
+.dock-legal a, .panel-footer-links a, .modal-legal-foot a {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 2px 4px;
+}
+
+@media (max-height: 460px) and (max-width: 920px) {
+  .landing-whisper { top: 4px; }
+  .whisper-title { font-size: 1.25rem; }
+  .stage-header-right .pill-btn, .brand-pill { min-height: 44px; height: 44px; }
 }
 
 /* Responsive Layout & >=44px Mobile Touch Targets Across 360px..1920px */
@@ -1134,13 +1156,12 @@ canvas.tree-canvas {
 
 @media (max-width: 767px) {
   .hide-xs { display: none !important; }
-  .stage-header-center {
-    justify-content: flex-start;
-    padding-right: 24px;
-    -webkit-mask-image: linear-gradient(to right, #000 0, #000 88%, transparent 100%);
-    mask-image: linear-gradient(to right, #000 0, #000 88%, transparent 100%);
+  .modal-backdrop { align-items: flex-end; padding: 0; }
+  .modal-card {
+    width: 100%; max-width: 100%; max-height: 88dvh;
+    border-radius: 24px 24px 0 0; border-bottom: 0;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
   }
-  .view-tab, .shader-tab { min-height: 44px; height: 44px; min-width: 44px; padding: 0 11px; font-size: 0.76rem; }
   .export-fmt-tabs {
     display: flex;
     flex-wrap: wrap;
@@ -1153,7 +1174,7 @@ canvas.tree-canvas {
     gap: 6px;
     padding: 6px 10px max(12px, env(safe-area-inset-bottom));
   }
-  .hoho-app.is-landing .stage-footer .pill-btn { padding: 0 11px; font-size: 0.76rem; }
+  .hoho-app.is-landing .stage-footer .pill-btn { padding: 0 12px; font-size: 0.8rem; min-height: 46px; height: 46px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

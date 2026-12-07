@@ -17,7 +17,9 @@ from app.config import (
     OWNER_PROMPT_PRESETS,
     SPOTIFY_PRESETS,
     STATIONERY_THEMES,
+    TREE_SHAPES,
     TREE_THEMES,
+    TREE_TOPPERS,
     VISITOR_IDEA_PROMPTS,
     WAX_SEALS,
     default_tree_config,
@@ -52,6 +54,8 @@ def _common_bootstrap(
         "handle": handle,
         "publicTree": public_tree,
         "themes": TREE_THEMES,
+        "toppers": list(TREE_TOPPERS),
+        "shapes": list(TREE_SHAPES),
         "environments": ENVIRONMENTS,
         "spotifyPresets": SPOTIFY_PRESETS,
         "stationeryThemes": STATIONERY_THEMES,
@@ -97,14 +101,33 @@ async def home_page(request: Request) -> HTMLResponse:
 @router.get("/t/{handle}", response_class=HTMLResponse)
 async def visitor_tree_page(handle: str, request: Request) -> HTMLResponse:
     clean = parse_handle(handle)
+    origin = get_site_origin()
     if not clean:
         return templates.TemplateResponse(
-            request, "404.html", {"title": "Tree Not Found — Hoho.xo"}, status_code=404
+            request,
+            "404.html",
+            {
+                "title": "Tree Not Found — Hoho.xo",
+                "description": "This holiday tree hasn't been planted yet.",
+                "canonical_url": f"{origin}/",
+                "og_image": f"{origin}/opengraph-image",
+                "noindex": True,
+            },
+            status_code=404,
         )
     meta = await get_tree_meta(clean)
     if not meta:
         return templates.TemplateResponse(
-            request, "404.html", {"title": "Tree Not Found — Hoho.xo"}, status_code=404
+            request,
+            "404.html",
+            {
+                "title": "Tree Not Found — Hoho.xo",
+                "description": "This holiday tree hasn't been planted yet.",
+                "canonical_url": f"{origin}/",
+                "og_image": f"{origin}/opengraph-image",
+                "noindex": True,
+            },
+            status_code=404,
         )
     msgs = await list_messages(clean)
     public_tree = to_public_tree_data(clean, meta, msgs)

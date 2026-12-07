@@ -110,7 +110,7 @@
   }
 
   // Crisp 16-bit Pixel-Art Layered Evergreen Sprite (96x124 virtual pixel grid, imageSmoothingEnabled = false)
-  function buildPixelTreeSprite(theme, isPhosphor) {
+  function buildPixelTreeSprite(theme, isPhosphor, shapeId = "classic", topperId = "star", showGarland = true) {
     const W = 96, H = 124;
     const c = document.createElement("canvas");
     c.width = W;
@@ -129,6 +129,7 @@
     const snowHi = isPhosphor ? "#bbf7d0" : "#ffffff";
     const snowMid = isPhosphor ? "#86efac" : "#cfe0eb";
     const snowSh = isPhosphor ? "#227a43" : "#5a7499";
+    const starCol = isPhosphor ? "#86efac" : (theme.star || "#ffe082");
 
     // 1. Pixel scalloped crimson-and-gold tree skirt
     for (let dy = -4; dy <= 4; dy += 1) {
@@ -139,7 +140,7 @@
     }
     px(cx - 19, baseY + 4, isPhosphor ? "#4ade80" : "#e8be5a", 38, 1);
 
-    // 2. Crisp pixel-art tapered walnut trunk (no jagged '|' sticks!)
+    // 2. Crisp pixel-art tapered walnut trunk
     for (let y = 96; y <= baseY; y += 1) {
       const t = (y - 96) / (baseY - 96);
       const hw = Math.round(4 + t * 2.4);
@@ -149,14 +150,28 @@
       if (y % 4 === 0) px(cx + 1, y, isPhosphor ? "#041c0d" : "#2b180e", 1, 2);
     }
 
-    // 3. Five overlapping stair-stepped pixel-art pine bough tiers (bottom to top)
-    const tiers = [
-      { yTop: 72, yBot: 102, halfW: 39, lobes: 7 },
-      { yTop: 55, yBot: 84, halfW: 33, lobes: 6 },
-      { yTop: 40, yBot: 67, halfW: 26, lobes: 5 },
-      { yTop: 26, yBot: 50, halfW: 19, lobes: 4 },
-      { yTop: 12, yBot: 34, halfW: 12, lobes: 3 },
-    ];
+    // 3. Shape-aware overlapping stair-stepped pixel-art pine bough tiers
+    const shapeMult = shapeId === "spire" ? 0.78 : shapeId === "wide" ? 1.14 : shapeId === "layered" ? 1.04 : 1.0;
+    const baseTiers = shapeId === "layered"
+      ? [
+          { yTop: 76, yBot: 103, halfW: 40, lobes: 8 },
+          { yTop: 62, yBot: 86, halfW: 34, lobes: 7 },
+          { yTop: 48, yBot: 70, halfW: 28, lobes: 6 },
+          { yTop: 35, yBot: 55, halfW: 22, lobes: 5 },
+          { yTop: 23, yBot: 41, halfW: 15, lobes: 4 },
+          { yTop: 12, yBot: 28, halfW: 9, lobes: 3 },
+        ]
+      : [
+          { yTop: 72, yBot: 102, halfW: 39, lobes: 7 },
+          { yTop: 55, yBot: 84, halfW: 33, lobes: 6 },
+          { yTop: 40, yBot: 67, halfW: 26, lobes: 5 },
+          { yTop: 26, yBot: 50, halfW: 19, lobes: 4 },
+          { yTop: 12, yBot: 34, halfW: 12, lobes: 3 },
+        ];
+    const tiers = baseTiers.map((tr) => ({
+      ...tr,
+      halfW: Math.min(44, Math.max(8, Math.round(tr.halfW * shapeMult))),
+    }));
 
     tiers.forEach((tier, ti) => {
       const h = tier.yBot - tier.yTop;
@@ -176,7 +191,6 @@
             px(cx + dx, py, outline, 1, 1);
             continue;
           }
-          // Directional pixel lighting (top-left warm moonlight highlight -> right pine shadow) + dither
           const dither = ((dx + py) & 1) === 0;
           let col = mid;
           if (nx < -0.25 && frac < 0.65) col = dither ? hi : bright;
@@ -186,8 +200,7 @@
           px(cx + dx, py, col, 1, 1);
         }
       }
-      // 3-shade frosted snow caps resting on the upper-left & scalloped branch tips
-      if (ti < 5) {
+      if (ti < tiers.length) {
         const snowY = tier.yBot - 2;
         for (let dx = -tier.halfW + 2; dx <= tier.halfW - 2; dx += 1) {
           const wave = Math.sin((dx / Math.max(1, tier.halfW)) * tier.lobes * Math.PI * 0.55);
@@ -201,15 +214,56 @@
     });
 
     // 4. Draped golden pixel-art garland arcs across tiers
-    const garCol = isPhosphor ? "#86efac" : (theme.garland || "#e8be5a");
-    [31, 46, 63, 80, 96].forEach((gy, gi) => {
-      const span = 9 + gi * 6.5;
-      for (let x = -span; x <= span; x += 2) {
-        const u = x / span;
-        const droop = Math.round((1 - u * u) * 3.5);
-        px(cx + Math.round(x), gy + droop, garCol, 2, 1);
-      }
-    });
+    if (showGarland) {
+      const garCol = isPhosphor ? "#86efac" : (theme.garland || "#e8be5a");
+      [31, 46, 63, 80, 96].forEach((gy, gi) => {
+        const span = Math.round((9 + gi * 6.5) * shapeMult);
+        for (let x = -span; x <= span; x += 2) {
+          const u = x / Math.max(1, span);
+          const droop = Math.round((1 - u * u) * 3.5);
+          px(cx + Math.round(x), gy + droop, garCol, 2, 1);
+        }
+      });
+    }
+
+    // 4b. Selectable 16-bit Pixel Tree Topper (star | angel | bow | snowflake | crown)
+    if (topperId === "bow") {
+      const bowCol = isPhosphor ? "#4ade80" : "#e11d48";
+      const bowHi = isPhosphor ? "#bbf7d0" : "#fda4af";
+      px(cx - 6, 8, bowCol, 5, 4);
+      px(cx + 2, 8, bowCol, 5, 4);
+      px(cx - 5, 9, bowHi, 2, 2);
+      px(cx + 3, 9, bowHi, 2, 2);
+      px(cx - 1, 9, starCol, 3, 3);
+      px(cx - 3, 12, bowCol, 2, 4);
+      px(cx + 2, 12, bowCol, 2, 4);
+    } else if (topperId === "snowflake") {
+      const ice = isPhosphor ? "#bbf7d0" : "#e0f2fe";
+      px(cx, 4, ice, 1, 11);
+      px(cx - 5, 9, ice, 11, 1);
+      px(cx - 3, 6, ice, 1, 1); px(cx + 3, 6, ice, 1, 1);
+      px(cx - 3, 12, ice, 1, 1); px(cx + 3, 12, ice, 1, 1);
+      px(cx - 1, 8, "#ffffff", 3, 3);
+    } else if (topperId === "crown") {
+      px(cx - 5, 8, starCol, 11, 5);
+      px(cx - 5, 6, starCol, 2, 2);
+      px(cx - 1, 5, starCol, 3, 3);
+      px(cx + 4, 6, starCol, 2, 2);
+      px(cx - 3, 10, "#e11d48", 2, 2);
+      px(cx + 2, 10, "#38bdf8", 2, 2);
+    } else if (topperId === "angel") {
+      px(cx - 2, 3, starCol, 5, 1); // halo
+      px(cx - 1, 5, "#fde68a", 3, 3); // head
+      px(cx - 6, 8, "#f8fafc", 4, 3); // left wing
+      px(cx + 3, 8, "#f8fafc", 4, 3); // right wing
+      px(cx - 2, 8, "#fef3c7", 5, 5); // robe
+    } else {
+      // Classic Pixel Golden Star
+      px(cx, 3, starCol, 1, 11);
+      px(cx - 5, 8, starCol, 11, 1);
+      px(cx - 2, 6, starCol, 5, 5);
+      px(cx - 1, 7, "#fffdf0", 3, 3);
+    }
 
     // 5. Cute pixel-art wrapped gift boxes sitting cleanly IN FRONT of the tree skirt
     const drawGift = (gx, gy, gw, gh, bodyCol, shadeCol, ribCol) => {
@@ -615,6 +669,8 @@
       this.qrMatrix = null;
       this.seedKey = "hoho";
       this.milkCount = 0;
+      this.topperId = "star";
+      this.shapeId = "classic";
       this.pixelTreeCache = new Map();
       this.catSprites = buildPixelCatSprites();
       this.cat = {
@@ -629,6 +685,7 @@
         jumpV: 0,
         bubbleText: "",
         bubbleTimer: 0,
+        autoTalkTimer: 3.4,
         petCount: 0,
         lastPetAt: 0,
       };
@@ -779,12 +836,26 @@
 
     _bindPointer() {
       let downX = 0, downY = 0, moved = false;
-      this.canvas.addEventListener("webglcontextlost", (e) => {
-        e.preventDefault();
-        this.webgl = null;
-        this.backend = "canvas2d";
-      });
+      const activePointers = new Map();
+      let ptrPinchDist = 0;
+      let ptrPinchZoom = this.zoom;
+      let lastTapTime = 0;
+      if (this.webgl && this.webgl.canvas) {
+        this.webgl.canvas.addEventListener("webglcontextlost", (e) => {
+          e.preventDefault();
+          this.webgl = null;
+          this.backend = "canvas2d";
+        });
+      }
       this.canvas.addEventListener("pointerdown", (e) => {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          ptrPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          ptrPinchZoom = this.zoom;
+          this.dragging = false;
+          return;
+        }
         this.dragging = true;
         moved = false;
         downX = this.lastX = e.clientX;
@@ -792,6 +863,15 @@
         this.canvas.setPointerCapture(e.pointerId);
       });
       this.canvas.addEventListener("pointermove", (e) => {
+        if (activePointers.has(e.pointerId)) {
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (activePointers.size === 2 && ptrPinchDist > 10) {
+            const pts = Array.from(activePointers.values());
+            const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            this.setZoom(ptrPinchZoom * (dist / ptrPinchDist));
+            return;
+          }
+        }
         const rect = this.canvas.getBoundingClientRect();
         this.mouseX = e.clientX - rect.left;
         this.mouseY = e.clientY - rect.top;
@@ -830,7 +910,12 @@
         this.mouseY = -999;
         this.hoveredOrnamentId = null;
       });
+      this.canvas.addEventListener("pointercancel", (e) => {
+        activePointers.delete(e.pointerId);
+        this.dragging = false;
+      });
       this.canvas.addEventListener("pointerup", (e) => {
+        activePointers.delete(e.pointerId);
         this.dragging = false;
         try { this.canvas.releasePointerCapture(e.pointerId); } catch (_) {}
         if (moved) return;
@@ -867,7 +952,15 @@
           if (this.opts.onStarClick) this.opts.onStarClick();
           return;
         }
-        // Subtle celebratory sparkle on empty-sky tap instead of jolting unexpectedly into QR mode
+        // Subtle celebratory sparkle on empty-sky tap (double-tap launches holiday fireworks!)
+        const nowTap = performance.now();
+        if (nowTap - lastTapTime < 340) {
+          this.launchRocketFirework(cx, cy);
+          if (window.HohoAudio) window.HohoAudio.playCue("firework");
+          lastTapTime = 0;
+          return;
+        }
+        lastTapTime = nowTap;
         const th = this.themes[this.themeId];
         this.launchFirework(cx, cy, (th && th.swatch) || "#E8BE5A", 14);
       });
@@ -912,7 +1005,15 @@
       this.milkCount = Math.max(0, Number(count) || 0);
     }
 
-    sayMochi(text, seconds = 3.6) {
+    setTopper(topperId) {
+      this.topperId = topperId || "star";
+    }
+
+    setShape(shapeId) {
+      this.shapeId = shapeId || "classic";
+    }
+
+    sayMochi(text, seconds = 4.6) {
       this.cat.bubbleText = text;
       this.cat.bubbleTimer = seconds;
     }
@@ -933,26 +1034,22 @@
         this.opts.onCatClick();
         return;
       }
+      if (window.HohoMochiDialogues && window.HohoMochiDialogues.next && this.cat.petCount % 3 !== 0) {
+        this.sayMochi(window.HohoMochiDialogues.next(), 4.8);
+        return;
+      }
       const pool = this.milkCount > 0
         ? [
             "*purrrrr* warm milk makes me so happy! ♥",
             "thank you milk sponsors! tap bowl to see!",
             "mrrp~ my whiskers smell like warm milk!",
-            "*kneads snow* best winter night ever ♥",
           ]
-        : this.hearthOn
-          ? [
-              "ooooh cozy hearth fire! *purrs*",
-              "warming my little paws by the fire~",
-              "hearth is warm... milk bowl still empty!",
-            ]
-          : [
-              "*purrrrr* right behind the ears! ♥",
-              "meow~ my milk bowl is empty... tap bowl!",
-              "one warm Ko-fi fills my little milk bowl!",
-              "mrrp! tap me again or tap the bowl for Ko-fi~",
-            ];
-      this.sayMochi(pool[this.cat.petCount % pool.length], 4.0);
+        : [
+            "*purrrrr* right behind the ears! ♥",
+            "meow~ my milk bowl is empty... tap bowl!",
+            "one warm Ko-fi fills my little milk bowl!",
+          ];
+      this.sayMochi(pool[this.cat.petCount % pool.length], 4.4);
     }
 
     _ensureOrnamentSprite(idx) {
@@ -1464,10 +1561,10 @@
         return;
       }
 
-      const cacheKey = `${theme.id || "fairy"}_${isPhosphor ? "p" : "n"}`;
+      const cacheKey = `${theme.id || "fairy"}_${isPhosphor ? "p" : "n"}_${this.shapeId}_${this.topperId}_${this.showGarland ? 1 : 0}`;
       let sprite = this.pixelTreeCache.get(cacheKey);
       if (!sprite) {
-        sprite = buildPixelTreeSprite(theme, isPhosphor);
+        sprite = buildPixelTreeSprite(theme, isPhosphor, this.shapeId, this.topperId, this.showGarland);
         this.pixelTreeCache.set(cacheKey, sprite);
       }
 
@@ -1482,6 +1579,20 @@
 
       ctx.save();
       ctx.globalAlpha = vis * (isDim ? 0.56 : 0.98);
+      // Warm volumetric tree-light pool & grounded ambient occlusion on snow
+      const poolR = Math.max(60, drawW * 0.62);
+      const pool = ctx.createRadialGradient(cam.cx, cam.baseY + 2, 6, cam.cx, cam.baseY + 4, poolR);
+      pool.addColorStop(0, isPhosphor ? "rgba(74, 222, 128, 0.24)" : "rgba(245, 196, 81, 0.24)");
+      pool.addColorStop(0.55, isPhosphor ? "rgba(34, 197, 94, 0.09)" : "rgba(245, 196, 81, 0.08)");
+      pool.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = pool;
+      ctx.beginPath();
+      ctx.ellipse(cam.cx, cam.baseY + 4, poolR, poolR * 0.26, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(4, 8, 16, 0.42)";
+      ctx.beginPath();
+      ctx.ellipse(cam.cx, cam.baseY + 4, drawW * 0.34, Math.max(7, drawW * 0.07), 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.imageSmoothingEnabled = false;
       if (this.growProgress < 0.99) {
         ctx.beginPath();
@@ -1532,7 +1643,22 @@
 
       if (!this.reducedMotion && !this.paused) {
         this.cat.timer -= dt;
-        if (this.cat.bubbleTimer > 0) this.cat.bubbleTimer = Math.max(0, this.cat.bubbleTimer - dt);
+        if (this.cat.bubbleTimer > 0) {
+          this.cat.bubbleTimer = Math.max(0, this.cat.bubbleTimer - dt);
+        } else {
+          this.cat.autoTalkTimer = (this.cat.autoTalkTimer || 0) - dt;
+          if (this.cat.autoTalkTimer <= 0) {
+            this.cat.autoTalkTimer = 5.5 + Math.random() * 4.5;
+            if (window.HohoMochiDialogues && window.HohoMochiDialogues.next && Math.random() < 0.82) {
+              this.sayMochi(window.HohoMochiDialogues.next(), 4.8);
+            } else {
+              this.sayMochi(
+                this.milkCount > 0 ? `♥ ${this.milkCount} milk! tap bowl` : "milk bowl empty · tap bowl for Ko-fi!",
+                4.0
+              );
+            }
+          }
+        }
         // Happy hop physics when petted
         if (this.cat.jumpY < 0 || this.cat.jumpV !== 0) {
           this.cat.jumpY += this.cat.jumpV * dt;
@@ -1611,28 +1737,36 @@
       };
       if (bowlY < catGroundY) { drawBowl(); drawCat(); } else { drawCat(); drawBowl(); }
 
-      // Situational Mochi Speech Bubble (petting, empty/full milk, hearth, carols, fireworks!)
+      // Auto-random global meme & situational Mochi Speech Bubble (viewport-clamped for mobile!)
       const activeText = this.cat.bubbleTimer > 0
         ? this.cat.bubbleText
-        : (this.cat.hovered || (this.cat.state === "sit" && Math.sin(t * 0.7) > 0.25))
+        : this.cat.hovered
           ? (this.milkCount > 0 ? `♥ ${this.milkCount} milk! tap bowl` : "milk bowl empty · tap bowl for Ko-fi!")
           : "";
       if (activeText) {
-        ctx.font = '600 10.5px "Nunito", system-ui, sans-serif';
-        const tw = ctx.measureText(activeText).width + 16;
+        ctx.font = '600 11px "Nunito", system-ui, sans-serif';
+        const maxBubW = Math.min(260, w - 24);
+        let displayLine = activeText;
+        if (ctx.measureText(displayLine).width + 18 > maxBubW) {
+          while (displayLine.length > 8 && ctx.measureText(displayLine + "…").width + 18 > maxBubW) {
+            displayLine = displayLine.slice(0, -1);
+          }
+          displayLine += "…";
+        }
+        const tw = Math.min(maxBubW, ctx.measureText(displayLine).width + 18);
         const bx = Math.max(12, Math.min(w - tw - 12, catX - tw / 2));
-        const by = Math.max(54, catY - ch - 26);
+        const by = Math.max(58, catY - ch - 28);
         ctx.fillStyle = "rgba(15, 19, 30, 0.94)";
         ctx.beginPath();
-        ctx.roundRect(bx, by, tw, 22, 11);
+        ctx.roundRect(bx, by, tw, 24, 12);
         ctx.fill();
         ctx.strokeStyle = this.milkCount > 0 ? "#7ef0b4" : "#e8be5a";
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.25;
         ctx.stroke();
         ctx.fillStyle = this.milkCount > 0 ? "#bbf7d0" : "#fce8b2";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(activeText, bx + tw / 2, by + 11.5);
+        ctx.fillText(displayLine, bx + tw / 2, by + 12.5);
       }
 
       // Floating pixel hearts when petted or drinking milk
@@ -2214,22 +2348,23 @@
         ctx.restore();
       }
 
-      // PixelFX CRT Scanlines, Rolling Refresh Band, 30Hz Flicker & Power-On Warm-Up Flash
+      // PixelFX CRT Scanlines (respects prefers-reduced-motion: freezes flicker & rolling band)
       if (isPhosphor) {
         ctx.save();
-        const flicker = 0.92 + 0.08 * Math.sin(t * 188.5);
-        ctx.fillStyle = `rgba(0, 0, 0, ${(0.24 * flicker).toFixed(3)})`;
+        const flicker = this.reducedMotion ? 1.0 : 0.92 + 0.08 * Math.sin(t * 188.5);
+        ctx.fillStyle = `rgba(0, 0, 0, ${(0.22 * flicker).toFixed(3)})`;
         for (let y = 0; y < h; y += 3) {
           ctx.fillRect(0, y, w, 1);
         }
-        // Rolling refresh band (ported from pixelfx crt-off.js)
-        const bandY = ((t * 120) % (h + 40)) - 20;
-        const bandGrad = ctx.createLinearGradient(0, bandY - 14, 0, bandY + 14);
-        bandGrad.addColorStop(0, "rgba(134, 239, 172, 0)");
-        bandGrad.addColorStop(0.5, "rgba(134, 239, 172, 0.12)");
-        bandGrad.addColorStop(1, "rgba(134, 239, 172, 0)");
-        ctx.fillStyle = bandGrad;
-        ctx.fillRect(0, bandY - 14, w, 28);
+        if (!this.reducedMotion) {
+          const bandY = ((t * 120) % (h + 40)) - 20;
+          const bandGrad = ctx.createLinearGradient(0, bandY - 14, 0, bandY + 14);
+          bandGrad.addColorStop(0, "rgba(134, 239, 172, 0)");
+          bandGrad.addColorStop(0.5, "rgba(134, 239, 172, 0.12)");
+          bandGrad.addColorStop(1, "rgba(134, 239, 172, 0)");
+          ctx.fillStyle = bandGrad;
+          ctx.fillRect(0, bandY - 14, w, 28);
+        }
 
         if (this.crtWarmup > 0) {
           ctx.fillStyle = `rgba(187, 247, 208, ${(0.22 * this.crtWarmup * this.crtWarmup).toFixed(3)})`;

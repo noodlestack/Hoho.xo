@@ -82,10 +82,16 @@ def test_one_time_reveal_expiry_soft_delete_report_and_audit(isolated_env: Path)
     assert restored.status_code == 200
     assert len(owner.get("/api/trees/frost_2026/mail").json()["messages"]) == 1
 
-    # 5. Abuse report hides ornament from public tree
-    rep = visitor.post(f"/api/trees/frost_2026/messages/{msg_id}/report")
-    assert rep.status_code == 200
-    assert rep.json()["status"] == "hidden"
+    # 5. Abuse report flags on 1st/2nd report and auto-hides on 3rd report (anti-griefing)
+    rep1 = visitor.post(f"/api/trees/frost_2026/messages/{msg_id}/report")
+    assert rep1.status_code == 200
+    assert rep1.json()["status"] == "flagged"
+    rep2 = visitor.post(f"/api/trees/frost_2026/messages/{msg_id}/report")
+    assert rep2.status_code == 200
+    assert rep2.json()["status"] == "flagged"
+    rep3 = visitor.post(f"/api/trees/frost_2026/messages/{msg_id}/report")
+    assert rep3.status_code == 200
+    assert rep3.json()["status"] == "hidden"
     assert owner.get("/api/trees/frost_2026").json()["totalVisible"] == 0
 
     # 6. Privacy-safe audit log records events without leaking raw IPs or letter bodies
@@ -137,3 +143,43 @@ def test_qr_bounds_high_contrast_checksum_and_security_headers():
     assert health.headers["referrer-policy"] == "no-referrer"
     assert health.headers["x-frame-options"] == "DENY"
     assert health.headers["x-content-type-options"] == "nosniff"
+
+
+def test_qa_regressions_oauth_start_qr_origin_and_audit_cleanup(isolated_env: Path):
+    client = TestClient(app)
+
+    # 1. GET /api/auth/google/start no longer 404s (redirects cleanly)
+    oauth_start = client.get("/api/auth/google/start?callbackURL=/", follow_redirects=False)
+    assert oauth_start.status_code == 302
+
+    # 2. /api/qr rejects off-origin URLs
+    bad_qr = client.get("/api/qr?url=https://evil.example.com/")
+    assert bad_qr.status_code == 400
+    good_qr = client.get("/api/qr?url=https://hoho-xo.vercel.app/")
+    assert good_qr.status_code == 200
+    assert good_qr.json()["ok"] is True
+
+    # 3. Landing includes mochi-dialogues.js & <main>, omits techy Bayer/CRT header buttons
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "/js/mochi-dialogues.js" in home.text
+    assert '<main class="stage-shell"' in home.text
+    assert "Bayer Dither" not in home.text
+
+    # 4. Deleting a tree wipes its audit log so handle reuse never leaks prior events
+    reg = client.post(
+        "/api/trees",
+        json={"mode": "register", "handle": "clean_2026", "password": "WinterPassword99"},
+    )
+    assert reg.status_code == 201
+    client.post("/api/trees/clean_2026/messages", json={"body": "Happy Holidays!"})
+    assert len(client.get("/api/trees/clean_2026/audit").json()["events"]) >= 1
+    assert client.delete("/api/trees/clean_2026").status_code == 200
+
+    # Re-registering same handle starts with a clean empty audit log
+    reg2 = client.post(
+        "/api/trees",
+        json={"mode": "register", "handle": "clean_2026", "password": "WinterPassword99"},
+    )
+    assert reg2.status_code == 201
+    assert client.get("/api/trees/clean_2026/audit").json()["events"] == []
