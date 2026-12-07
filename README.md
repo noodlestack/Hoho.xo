@@ -11,7 +11,7 @@ _Crafted by [noodlestack](https://github.com/noodlestack) · Powered by **Python
 [![Live App](https://img.shields.io/badge/Live_App-hoho--xo.vercel.app-E8BE5A?style=for-the-badge&logo=vercel&logoColor=07080D)](https://hoho-xo.vercel.app)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-2A6D50?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Ko-fi](https://img.shields.io/badge/Buy_Mochi_a_Milk-Ko--fi-C53B41?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/noodlestack)
+[![Ko-fi](https://img.shields.io/badge/Buy_Mochi_a_Warm_Milk_$1-Ko--fi-C53B41?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/noodlestack)
 [![License: MIT](https://img.shields.io/badge/License-MIT-334155?style=for-the-badge)](LICENSE)
 
 <br />
@@ -28,14 +28,14 @@ _Crafted by [noodlestack](https://github.com/noodlestack) · Powered by **Python
 
 ## What's Inside
 
-- **16-Bit Pixel-Art Holiday Tree & Top-Down Pixel Wreath**
-  - Crisp `imageSmoothingEnabled = false` **16-bit pixel-art conifer** ([`public/js/tree-renderer.js`](public/js/tree-renderer.js)) with 5 stair-stepped pine bough tiers, ambient-occlusion under-bough shadows, 3-shade frosted snow caps, draped golden pixel garland, twinkling pixel fairy lights, tapered walnut pixel trunk, crimson-and-gold tree skirt, and 3 wrapped pixel gift boxes.
-  - Dedicated **Top-Down Pixel Evergreen Wreath** in `Top` view, plus 5 visual modes (`Pixel`, `4×4 Bayer Dither`, `CRT Phosphor`, `3D Starlight Nebula`, and `Cozy Dim`) with automatic WebGL2/Canvas2D fallback and GPU quality presets (`Auto`, `High`, `Calm / Low`).
-  - **Physically Branch-Attached Pendulum Ornaments**: Every ornament hangs from an exact 3D branch pin with a gold clasp ring, metallic twine, crown cap, pine contact shadow, and damped spring pendulum sway.
+- **16-Bit Pixel-Art Holiday Tree, 5 Toppers & 4 Shapes**
+  - Crisp `imageSmoothingEnabled = false` **16-bit pixel-art conifer** ([`public/js/tree-renderer.js`](public/js/tree-renderer.js)) with stair-stepped pine bough tiers, ambient-occlusion shadows, warm volumetric tree-light snow glow, frosted snow caps, draped golden garland, twinkling fairy lights, crimson-and-gold tree skirt, and wrapped pixel gift boxes.
+  - Customize the focal point with **5 pixel tree toppers** (`Star`, `Angel`, `Ribbon Bow`, `Snowflake`, `Crown`), **4 tree shapes** (`Classic`, `Tall Pine`, `Full & Cozy`, `Layered`), **10 color palettes**, **3 cozy glow styles** (`Crisp Pixel`, `Starlight`, `Cozy Night`), and a **live Christmas countdown** that automatically rolls over to next Christmas after Dec 25.
+  - **Physically Branch-Attached Pendulum Ornaments**: Every ornament hangs from an exact branch pin with a gold clasp ring, twine, crown cap, pine contact shadow, and damped spring sway.
 
-- **Mochi the Roaming Pixel Cat & Interactive Ko-fi Milk Shop**
-  - **Mochi** — a cozy red-scarfed 16-bit pixel cat — roams along the curved snow hill beside its pixel milk bowl with real 2.5D ground elevation, obstacle avoidance, Y-sorting, happy hop physics, floating pixel hearts, and **16+ situational dialogues** (reacting to petting, empty/full milk bowl, cozy hearth fire, carols, fireworks, and scatter).
-  - Tapping the milk bowl (or double-tapping Mochi) opens **Mochi's Milk Shop** linked to [Ko-fi (`ko-fi.com/noodlestack`)](https://ko-fi.com/noodlestack), backed by `GET /api/milk-supporters` and verified `POST /api/kofi/webhook` so real Ko-fi donations fill Mochi's bowl and display supporters on the Milk Wall.
+- **Mochi the Roaming Pixel Cat (75+ Languages!) & \$1 Ko-fi Milk Shop**
+  - **Mochi** — a cozy red-scarfed 16-bit pixel cat — roams along the curved snow hill beside its milk bowl with 2.5D ground elevation, obstacle avoidance, Y-sorting, happy hop physics, floating pixel hearts, and **300+ auto-random global meme & slang dialogues across 75+ languages** ([`public/js/mochi-dialogues.js`](public/js/mochi-dialogues.js)) spoken automatically while roaming and whenever petted!
+  - Tapping the milk bowl (or double-tapping Mochi) opens **Mochi's Milk Shop** linked to [Ko-fi (`ko-fi.com/noodlestack`, starting at \$1)](https://ko-fi.com/noodlestack), backed by `GET /api/milk-supporters` and verified `POST /api/kofi/webhook` so real Ko-fi donations fill Mochi's bowl and display supporters on the Milk Wall.
 
 - **8 Curved-Ground Winter Worlds & Living Hearth**
   - `Arctic Aurora`, `Timber Cabin`, `Midnight City`, `Pine Forest`, `Snowglobe`, `Frozen Lake`, `Cozy Hearth`, and `Sakura Dusk` — every prop snaps 1:1 to the snow-hill curve with zero overlapping elements across desktop, tablet, and mobile.
@@ -59,7 +59,17 @@ _Crafted by [noodlestack](https://github.com/noodlestack) · Powered by **Python
 
 ---
 
-## Visual Showcase
+## Meet Mochi & Visual Showcase
+
+<div align="center">
+
+<img src="docs/assets/mochi-avatar.png" alt="Mochi the Pixel Cat" width="180" />
+
+_Mochi roams the snowy meadow speaking **300+ global meme & slang lines across 75+ languages** — tap to pet or buy Mochi a **\$1 Warm Milk** on [Ko-fi](https://ko-fi.com/noodlestack)!_
+
+</div>
+
+<br />
 
 ![Hoho.xo Live Tour](docs/assets/demo.gif)
 
